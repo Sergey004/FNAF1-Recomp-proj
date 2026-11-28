@@ -1369,9 +1369,13 @@ static i32 RunBootSelector() {
                     g_text.DrawText(kInfoX + 28, kListTop + 232, rd.note, 0xFF909090);
             }
 
-            // the footer — the controller in one line
-            g_text.DrawTextCentered(628,
-                "D-PAD  move      A  launch      B  default (FNAF1)", 0xFF909090);
+            // the footer — the controller in one line (the button labels
+            // belong to the display too)
+            {
+                FaceScope fs(&g_text, FontFace::LcdSolid);
+                g_text.DrawTextCentered(628,
+                    "D-PAD  move      A  launch      B  default (FNAF1)", 0xFF909090);
+            }
         }
         FrameEnd();
     }

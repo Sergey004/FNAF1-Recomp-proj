@@ -8,9 +8,10 @@ comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 - The pre-launch selector ("which part of the game") now speaks the
   **LCD Solid** face - the same digital face the games' night cards use:
   the header, the game names in the list, the title/bundle/size/status/
-  percentage of the right panel. The small captions ("bundle", "size",
-  "readiness") and the footer hint stay in the neutral UI face, so the
-  panel reads like a display with labels under it.
+  percentage of the right panel and the button line at the bottom
+  ("D-PAD move / A launch / B default"). The small captions ("bundle",
+  "size", "readiness") stay in the neutral UI face, so the panel reads
+  like a display with labels under it.
 - The advance of LCD Solid is the same fixed 10 px cell the port's UI was
   laid out for, so nothing moved.
 
