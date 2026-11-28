@@ -1280,9 +1280,15 @@ static i32 RunBootSelector() {
 
         FrameBegin(D3DCOLOR_XRGB(0,0,0));
         {
+            // v2.139: the selector speaks in the LCD face (the same one the
+            // games' night cards use - a digital panel), the small captions
+            // stay in the neutral UI face
             // the header
-            g_text.DrawTextCentered(56, "FNAF1 RECOMP", 0xFFFFFFFF);
-            g_text.DrawTextCentered(86, "one shell, many parts", 0xFF7A8A96);
+            {
+                FaceScope fs(&g_text, FontFace::LcdSolid);
+                g_text.DrawTextCentered(56, "FNAF1 RECOMP", 0xFFFFFFFF);
+                g_text.DrawTextCentered(86, "one shell, many parts", 0xFF7A8A96);
+            }
 
             // the list panel
             g_batch.DrawSolid((f32)kListX, 132.0f, (f32)kListW,
@@ -1303,6 +1309,7 @@ static i32 RunBootSelector() {
                     g_batch.DrawSolid((f32)(kMarkX - 12), (f32)(y - 8),
                                       4.0f, (f32)(kRowH - 10), BootAccent(mi));
                 }
+                FaceScope fs(&g_text, FontFace::LcdSolid);
                 g_text.DrawText(kMarkX, y, sel ? ">" : " ", sel ? BootAccent(mi) : 0xFF505050);
                 g_text.DrawText(kNameX, y, AppRegistry_Get(mi)->Title(),
                                 sel ? BootAccent(mi) : 0xFFC8C8C8);
@@ -1312,9 +1319,15 @@ static i32 RunBootSelector() {
             {
                 AppModule* m = AppRegistry_Get(cursor);
                 const u32 accent = BootAccent(cursor);
-                g_text.DrawText(kInfoX + 28, kListTop, m->Title(), accent);
+                {
+                    FaceScope fs(&g_text, FontFace::LcdSolid);
+                    g_text.DrawText(kInfoX + 28, kListTop, m->Title(), accent);
+                }
                 g_text.DrawText(kInfoX + 28, kListTop + 44, "bundle", 0xFF7A8A96);
-                g_text.DrawText(kInfoX + 140, kListTop + 44, m->PakName(), 0xFFC8C8C8);
+                {
+                    FaceScope fs(&g_text, FontFace::LcdSolid);
+                    g_text.DrawText(kInfoX + 140, kListTop + 44, m->PakName(), 0xFFC8C8C8);
+                }
 
                 // the probe was taken once when the menu opened
                 BootPakInfo pak;
@@ -1324,12 +1337,18 @@ static i32 RunBootSelector() {
                 char size[32];
                 FormatPakSize(pak.bytes, size, (int)sizeof(size));
                 g_text.DrawText(kInfoX + 28, kListTop + 72, "size", 0xFF7A8A96);
-                g_text.DrawText(kInfoX + 140, kListTop + 72, size, 0xFFC8C8C8);
+                {
+                    FaceScope fs(&g_text, FontFace::LcdSolid);
+                    g_text.DrawText(kInfoX + 140, kListTop + 72, size, 0xFFC8C8C8);
+                }
 
                 // the status: the bundle is there and its header parses
-                g_text.DrawText(kInfoX + 28, kListTop + 112,
-                                pak.valid ? "READY" : "AVAILABLE",
-                                pak.valid ? accent : 0xFFC8A050);
+                {
+                    FaceScope fs(&g_text, FontFace::LcdSolid);
+                    g_text.DrawText(kInfoX + 28, kListTop + 112,
+                                    pak.valid ? "READY" : "AVAILABLE",
+                                    pak.valid ? accent : 0xFFC8A050);
+                }
 
                 // the readiness — the module's own count, the core computes
                 const AppModule::Readiness rd = m->GetReadiness();
@@ -1341,7 +1360,10 @@ static i32 RunBootSelector() {
                 g_batch.DrawSolid(barX, barY, barW * (f32)pct / 100.0f, barH, accent);
                 char pctText[32];
                 Snprintf(pctText, sizeof(pctText), "%d%%", pct);
-                g_text.DrawText(kInfoX + 28, kListTop + 204, pctText, accent);
+                {
+                    FaceScope fs(&g_text, FontFace::LcdSolid);
+                    g_text.DrawText(kInfoX + 28, kListTop + 204, pctText, accent);
+                }
                 // what is still open — its own line under the bar
                 if (rd.note)
                     g_text.DrawText(kInfoX + 28, kListTop + 232, rd.note, 0xFF909090);
