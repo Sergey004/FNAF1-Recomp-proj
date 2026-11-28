@@ -143,8 +143,9 @@ private:
     void UpdateCharacterSelect(f32 dt, const FuryRageInputs& in);
     void TickLevels(f32 dt, const FuryRageInputs& in);   // v2.128: gameplay
     void FuryStartLevel();                               // v2.130: the dump's start
+    void FuryStartSection();                             // v2.135: the dump's trigger
+    bool FurySectionBusy() const;                        // v2.135: the gate
     void FurySpawnEnemy(f32 x, f32 y, i32 img, i32 hp, f32 speed);
-    void FuryWaveNext();                                 // start the next wave
 
     int   m_screen;
     int   m_titleSel;      // the dump's "playsel" counter
@@ -161,6 +162,11 @@ private:
     i32   m_wave;            // current wave number
     i32   m_score;           // score
     i32   m_enemyHp, m_enemyMaxHp;
+    // v2.135: the dump's four sections — the next trigger, the pending
+    // enemies per type and their spawn timers
+    i32   m_section;
+    i32   m_quota[14];
+    f32   m_spawnT[14];
     f32   m_camX, m_camY;    // camera centre, tile coords
     f32   m_waveT;           // time since wave start
     bool  m_waveCleared;     // all enemies dead, camera may advance

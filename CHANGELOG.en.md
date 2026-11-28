@@ -3,6 +3,24 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.135 — Fury's Rage: the level follows the dump's sections
+
+- **The level is no longer a made-up wave loop.** The dump's frame 4 has
+  four "create trigger" objects (x = 1465 / 2121 / 2697 / 3273 px) that
+  set the enemy counters when the player's box reaches them (the dump's
+  groups 178..193). The port now does the same: the trigger fires, the
+  section's enemies walk in one by one with the dump's own spawn timers
+  (PoisonFoxy 500 ms, Thug Chica 1 s, Chipper 1.5 s, Marionette 200 ms,
+  the rest 1-2 s), and the camera gate ("screen follow") holds the player
+  at the trigger until the section is clear.
+- **The enemy table is the dump's.** 14 types with their picture, hp,
+  speed and spawn interval (the dump's spawn groups 161.. and the
+  type -> animation table); the first stage's section composition comes
+  from the dump's trigger table (PoisonFoxy x3, + Chipper x2, Thug
+  Chica x2 + Chipper x4, Punk Mangle x6).
+- **The level ends like the dump.** The boss triggers sit at x = 3890 px;
+  past them the port goes to the ending screen.
+
 ## v2.134 — the boot selector: a parts menu with a live status panel
 
 - **The pre-launch menu is now a parts picker.** The header is

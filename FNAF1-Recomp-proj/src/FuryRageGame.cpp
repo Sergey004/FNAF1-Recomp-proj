@@ -57,25 +57,41 @@ static const i32 kFuryCharArt[4] = { 206, 365, 364, 625 };
 // move 5 px per tick, Monty 4 px and Chica 6 px (30 ticks/s) -> tiles/s.
 static const f32 kFuryCharSpeed[4] = { 3.0f, 2.4f, 3.0f, 3.6f };
 
-// The enemy object "Active 5": 14 types, each with its own picture, hp and
-// speed (the dump's spawn groups 161.. and the type -> animation table).
-struct FuryEnemyDef { i32 img; i32 hp; i32 speed; };
+// The enemy object "Active 5": 14 types, each with its own picture, hp,
+// speed and spawn interval (the dump's spawn groups 161.. — the timer on
+// each group — and the type -> animation table).
+struct FuryEnemyDef { i32 img; i32 hp; i32 speed; f32 interval; };
 static const FuryEnemyDef kFuryEnemies[14] = {
-    {  72, 25, 25 },   //  1 PoisonFoxy
-    { 107, 20, 30 },   //  2 Thug Chica
-    { 129, 35, 20 },   //  3 Thuglife Chipper
-    { 182, 60, 15 },   //  4 Punk Mangle
-    { 300, 80, 15 },   //  5 H sisters
-    { 341, 80, 15 },   //  6 H sisters
-    { 390, 50, 30 },   //  7 Clown
-    { 439, 30, 40 },   //  8 mech
-    { 528, 40, 90 },   //  9 Vanny
-    { 582, 65, 20 },   // 10 fire girl
-    { 554, 25, 15 },   // 11 trap
-    { 456, 80, 12 },   // 12 Marionette
-    { 571, 20, 15 },   // 13 IceFreddy
-    { 985, 30, 10 },   // 14 Mechionette
+    {  72, 25, 25, 0.5f },   //  1 PoisonFoxy
+    { 107, 20, 30, 1.0f },   //  2 Thug Chica
+    { 129, 35, 20, 1.5f },   //  3 Thuglife Chipper
+    { 182, 60, 15, 2.0f },   //  4 Punk Mangle
+    { 300, 80, 15, 2.0f },   //  5 H sisters
+    { 341, 80, 15, 2.0f },   //  6 H sisters
+    { 390, 50, 30, 2.0f },   //  7 Clown
+    { 439, 30, 40, 2.0f },   //  8 mech
+    { 528, 40, 90, 2.0f },   //  9 Vanny
+    { 582, 65, 20, 0.5f },   // 10 fire girl
+    { 554, 25, 15, 2.0f },   // 11 trap
+    { 456, 80, 12, 0.2f },   // 12 Marionette
+    { 571, 20, 15, 1.0f },   // 13 IceFreddy
+    { 985, 30, 10, 2.0f },   // 14 Mechionette
 };
+
+// The level's four sections: the dump's "create trigger 1..4" objects sit
+// at x = 1465 / 2121 / 2697 / 3273 px and set the enemy counters when the
+// player's box reaches them (the dump's groups 178..193). The table below
+// is the first stage ("what level" = 1) — the one the port plays.
+struct FuryQuota { i32 type; i32 count; };
+struct FurySectionDef { f32 x; i32 n; FuryQuota quota[4]; };
+static const FurySectionDef kFurySections[4] = {
+    { 1465.0f / 50.0f, 1, { { 1, 3 }, { 0, 0 }, { 0, 0 }, { 0, 0 } } },  // PoisonFoxy x3
+    { 2121.0f / 50.0f, 2, { { 1, 2 }, { 3, 2 }, { 0, 0 }, { 0, 0 } } },  // + Chipper x2
+    { 2697.0f / 50.0f, 2, { { 2, 2 }, { 3, 4 }, { 0, 0 }, { 0, 0 } } },  // Thug Chica x2 + Chipper x4
+    { 3273.0f / 50.0f, 1, { { 4, 6 }, { 0, 0 }, { 0, 0 }, { 0, 0 } } },  // Punk Mangle x6
+};
+// the level's end — the dump's boss triggers sit at x = 3890 px
+static const f32 kFuryEndX = 3890.0f / 50.0f;
 
 // The dump's "move box" (the player's collision box) is 82x62 px and the
 // player starts at (540, 829) - the feet on the floor strip.
@@ -124,23 +140,36 @@ void FuryRageGame::FurySpawnEnemy(f32 x, f32 y, i32 img, i32 hp, f32 speed) {
     }
 }
 
-void FuryRageGame::FuryWaveNext() {
-    m_waveT = 0.0f;
-    m_waveCleared = false;
-    m_enemyCount = 0;
-    for (i32 i = 0; i < kMaxEnemies; ++i) m_enemies[i].dead = true;
-    // The wave grows with the wave number; the enemies come from the
-    // dump's own table (types 1..14) in order.
-    const i32 count = 2 + (m_wave % 3);
-    for (i32 i = 0; i < count; ++i) {
-        const i32 type = (m_wave * 2 + i) % 14;
-        const FuryEnemyDef& d = kFuryEnemies[type];
-        const f32 x = m_player.x + 8.0f + (f32)i * 3.0f;
-        const f32 y = m_player.y;
-        // the dump's enemy speed is a step per tick; the port reads it as
-        // tiles per second (25 -> 1 tile/s)
-        FurySpawnEnemy(x, y, d.img, d.hp, (f32)d.speed * 0.04f);
+// v2.135: the dump's SECTION flow — the level is not a wave loop but four
+// "create trigger" objects (the dump's groups 178..193): when the player's
+// box reaches a trigger it sets the enemy counters for that section, and
+// the section's enemies walk in one by one with the dump's own spawn
+// timers. The camera gate ("screen follow") holds the player at the
+// trigger until the section is clear.
+void FuryRageGame::FuryStartSection() {
+    if (m_section >= 4) return;
+    const FurySectionDef& sec = kFurySections[m_section];
+    for (i32 i = 0; i < sec.n; ++i) {
+        const i32 type = sec.quota[i].type;
+        if (type >= 1 && type <= 14) m_quota[type - 1] += sec.quota[i].count;
     }
+    for (i32 t = 0; t < 14; ++t) m_spawnT[t] = kFuryEnemies[t].interval;
+    m_section++;
+}
+
+bool FuryRageGame::FurySectionBusy() const {
+    if (m_section == 0) return false;
+    // the section that was started last is still busy while its quota is
+    // not empty or one of its enemies is alive
+    const i32 sec = m_section - 1;
+    const FurySectionDef& d = kFurySections[sec];
+    for (i32 i = 0; i < d.n; ++i) {
+        const i32 type = d.quota[i].type;
+        if (type >= 1 && type <= 14 && m_quota[type - 1] > 0) return true;
+    }
+    for (i32 i = 0; i < m_enemyCount; ++i)
+        if (!m_enemies[i].dead) return true;
+    return false;
 }
 
 // v2.130: the level starts with the dump's own fighter: the walk cycle of
@@ -169,8 +198,10 @@ void FuryRageGame::FuryStartLevel() {
     m_camY = m_player.y;
     m_waveCleared = false;
     m_waveT = 0;
+    // v2.135: the four sections and their enemy quotas
+    m_section = 0;
+    for (i32 t = 0; t < 14; ++t) { m_quota[t] = 0; m_spawnT[t] = 0; }
     m_levelStarted = true;
-    FuryWaveNext();
 }
 
 // ---- constructor ----
@@ -183,6 +214,8 @@ FuryRageGame::FuryRageGame()
       m_camX(0.0f), m_camY(0.0f), m_waveT(0.0f), m_waveCleared(false),
       m_enemyCount(0) {
     m_coins[0] = m_coins[1] = m_coins[2] = 0;
+    m_section = 0;                       // v2.135
+    for (i32 t = 0; t < 14; ++t) { m_quota[t] = 0; m_spawnT[t] = 0.0f; }
     m_fade.Init();
 }
 
@@ -347,20 +380,47 @@ void FuryRageGame::TickLevels(f32 dt, const FuryRageInputs& in) {
         }
     }
 
-    // ---- wave gate ----
-    if (!anyAlive && !m_waveCleared) {
+    // ---- the section is cleared ----
+    if (m_section > 0 && !FurySectionBusy() && !m_waveCleared) {
         m_waveCleared = true;
-        m_score += 500 * m_wave;
+        m_score += 500 * m_section;
         m_saveDirty = true;
     }
-    if (m_waveCleared) {
-        m_waveT += dt;
-        if (m_waveT >= 2.0f) {   // 2 s pause then advance camera / next wave
-            m_wave += 1;
+
+    // ---- v2.135: the dump's section flow ----
+    // The trigger fires when the player's box reaches it; the section's
+    // enemies then walk in with the dump's own spawn timers.
+    if (m_section < 4) {
+        const f32 triggerX = kFurySections[m_section].x;
+        if (m_player.x >= triggerX) {
+            FuryStartSection();
+            m_wave = m_section;          // the HUD's wave = the section
             m_waveCleared = false;
-            FuryWaveNext();
         }
     }
+    for (i32 t = 0; t < 14; ++t) {
+        if (m_quota[t] <= 0) continue;
+        m_spawnT[t] -= dt;
+        if (m_spawnT[t] > 0.0f) continue;
+        m_spawnT[t] += kFuryEnemies[t].interval;
+        m_quota[t]--;
+        // the dump's spawner stands ahead of the player ("make enemy")
+        const f32 sx = m_player.x + 8.0f;
+        FurySpawnEnemy(sx, m_player.y, kFuryEnemies[t].img, kFuryEnemies[t].hp,
+                       (f32)kFuryEnemies[t].speed * 0.04f);
+    }
+    // the camera gate: the player holds at the trigger until the section
+    // is clear (the dump's "screen follow" moves only when "enemies?" is 0)
+    if (m_section > 0 && m_section <= 4 && FurySectionBusy()) {
+        const f32 gateX = kFurySections[m_section - 1].x;
+        if (m_player.x > gateX) {
+            m_player.x = gateX;
+            m_player.vx = 0.0f;
+        }
+    }
+    // the level's end — the dump's boss triggers ("reached end")
+    if (m_section >= 4 && !FurySectionBusy() && m_player.x >= kFuryEndX)
+        GoTo(FR_ENDING, 0.35f);
 
     // ---- camera = the player in the middle of the 1920x1080 view ----
     const f32 halfW = 1920.0f / 2.0f / 50.0f;
