@@ -146,6 +146,17 @@ void TextRenderer::SetFace(i32 face) {
     m_face = face;
 }
 
+bool TextRenderer::SetFaceByName(const char* name) {
+    if (!name) return false;
+    for (i32 i = 0; i < FONT_ATLAS_FACES; ++i) {
+        if (strcmp(g_fontFaceNames[i], name) == 0) {
+            m_face = i;
+            return true;
+        }
+    }
+    return false;
+}
+
 void TextRenderer::DrawTextf(i32 x, i32 y, u32 color, const char* fmt, ...)
 {
     if (!m_initialized || !fmt) return;

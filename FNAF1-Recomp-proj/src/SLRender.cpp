@@ -327,8 +327,13 @@ void SLRender::RenderTvShow(const SLGame& game) {
 }
 
 void SLRender::RenderGirlVoice() {
-    if (m_text)
+    // v2.138: SL's machine-terminal face (the dump's Terminal entries:
+    // "Baby", "CAM07", "Yenndo", the 8-bit game's controls) - the caption
+    // of the girl's voice is drawn in it.
+    if (m_text) {
+        FaceScope fs(m_text, FontFace::Terminal);
         m_text->DrawText(440, 340, "... she's still there", 0xFFE0E0E0);
+    }
 }
 
 void SLRender::RenderDeath(const SLGame& game, f32 time) {
@@ -341,8 +346,11 @@ void SLRender::RenderDeath(const SLGame& game, f32 time) {
         D(m_pak, m_batch, kDeath[(int)(time * 6.0f) % 4], 0.0f, 0.0f, 1280.0f, 720.0f,
           0xFFFFFFFF);
     }
-    if (m_text)
+    if (m_text) {
+        // v2.138: Tahoma - SL's own UI face (the title/extras/credits text)
+        FaceScope fs(m_text, FontFace::Tahoma);
         m_text->DrawText(440, 420, "Press A to retry the night", 0xFF606060);
+    }
 }
 
 void SLRender::RenderGameOver() {
@@ -360,15 +368,24 @@ void SLRender::RenderCustMenuOver(const SLGame& game) {
         "Ballora", "Funtime Freddy", "Funtime Foxy", "Bidybab", "Minireena",
         "Minireena 2", "Yenndo", "Lolbit", "Electrobab", "Bonnet"
     };
-    m_text->DrawText(480, 40, "CUSTOM NIGHT", 0xFFFFFFFF);
-    for (int i = 0; i < 10; ++i) {
-        const bool sel = (i == game.GetCustRow());
-        char line[96];
-        Snprintf(line, sizeof(line), "%s%s  %d", kRows[i],
-                 sel ? "  <" : "   ", game.GetCustDiff(i));
-        m_text->DrawText(420, 90 + i * 44, line, sel ? 0xFF60FF60 : 0xFFB0B0B0);
+    // v2.138: the dump's "Custom menu" frame - its "String 2" object asks
+    // for Tw Cen MT Condensed ("Custom Night"), the rows and the control
+    // hint for Terminal ("Yenndo", "Revenge", "Easy").
+    {
+        FaceScope fs(m_text, FontFace::TwCenMT);
+        m_text->DrawText(480, 40, "CUSTOM NIGHT", 0xFFFFFFFF);
     }
-    m_text->DrawText(420, 560, "left/right = level   A = start   B = back", 0xFF808080);
+    {
+        FaceScope fs(m_text, FontFace::Terminal);
+        for (int i = 0; i < 10; ++i) {
+            const bool sel = (i == game.GetCustRow());
+            char line[96];
+            Snprintf(line, sizeof(line), "%s%s  %d", kRows[i],
+                     sel ? "  <" : "   ", game.GetCustDiff(i));
+            m_text->DrawText(420, 90 + i * 44, line, sel ? 0xFF60FF60 : 0xFFB0B0B0);
+        }
+        m_text->DrawText(420, 560, "left/right = level   A = start   B = back", 0xFF808080);
+    }
 }
 
 void SLRender::RenderCustLevelOver(const SLGame& game) {
@@ -376,6 +393,10 @@ void SLRender::RenderCustLevelOver(const SLGame& game) {
     static const char* kLanes[3] = { "Ballora  [LB]", "F.Foxy  [RB]", "Lolbit  [Y]" };
     char hour[32];
     Snprintf(hour, sizeof(hour), "%d AM", game.GetCustHour() == 12 ? 12 : game.GetCustHour());
+    // v2.138: the custom level screen is SL's machine display (the dump's
+    // "custom level" object asks for Fixedsys - the atlas carries the
+    // Terminal raster face instead: the same 8 px machine grid).
+    FaceScope fs(m_text, FontFace::Terminal);
     m_text->DrawText(590, 30, hour, 0xFFFFFFFF);
     for (int i = 0; i < 3; ++i) {
         const bool danger = game.GetCustLane(i);
@@ -392,6 +413,9 @@ void SLRender::RenderFinalOver(const SLGame& game) {
     if (!m_text) return;
     char hour[32];
     Snprintf(hour, sizeof(hour), "%d AM", game.GetFinalHour() == 12 ? 12 : game.GetFinalHour());
+    // v2.138: the final encounter's own face (the dump's "Final Encounter"
+    // object asks for Terminal - "CAM07").
+    FaceScope fs(m_text, FontFace::Terminal);
     m_text->DrawText(590, 30, hour, 0xFFE0E0E0);
     if (game.GetFinalCue())
         m_text->DrawText(430, 340, "HE IS AT THE VENT - HOLD A", 0xFFFF5050);
@@ -400,8 +424,10 @@ void SLRender::RenderFinalOver(const SLGame& game) {
 }
 
 void SLRender::RenderHold(const char* caption) {
-    if (m_text)
+    if (m_text) {
+        FaceScope fs(m_text, FontFace::Terminal);
         m_text->DrawText(440, 340, caption ? caption : "the wave-2 room", 0xFF909090);
+    }
 }
 
 // v2.74: the wave-2 screens get their own art (the frames' own instances):
@@ -523,6 +549,8 @@ void SLRender::RenderPS(const SLGame& game) {
             DN(m_pak, m_batch, 619, 990.0f, 660.0f, 0xFFFFFFFF);
     }
     if (m_text) {
+        // v2.138: Tahoma - SL's UI face (the title/extras/credits text)
+        FaceScope fs(m_text, FontFace::Tahoma);
         char b[80];
         Snprintf(b, sizeof(b), "PARTS AND SERVICE   event %d", game.GetScriptEvent());
         m_text->DrawText(40, 40, b, 0xFFE0E0E0);
@@ -538,6 +566,8 @@ void SLRender::RenderPS(const SLGame& game) {
 void SLRender::RenderDesk(const SLGame& game) {
     // Under Desk (frame 13): the dark under-desk hold; the eye-match fill
     if (m_text) {
+        // v2.138: the machine readouts are Terminal (SL's machine face)
+        FaceScope fs(m_text, FontFace::Terminal);
         char b[64];
         Snprintf(b, sizeof(b), "UNDER DESK   hold %.1f", game.GetDeskHold());
         m_text->DrawText(40, 40, b, 0xFFE0E0E0);
@@ -585,6 +615,9 @@ void SLRender::RenderChain(const SLGame& game) {
         }
     }
     if (m_text) {
+        // v2.138: Tahoma - the credits frame's own face (the dump's credits
+        // "String" object) and SL's UI face in general.
+        FaceScope fs(m_text, FontFace::Tahoma);
         const char* cap = "SCOOPING ROOM";
         if (game.GetScreen() == SLGame::SCR_REDFADE)  cap = "RED FADE";
         if (game.GetScreen() == SLGame::SCR_BATHROOM) cap = "THE BATHROOM";

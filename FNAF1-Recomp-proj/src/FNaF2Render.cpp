@@ -937,9 +937,13 @@ void FNaF2Render::RenderCustomize(const FNaF2Game& game) {
             "Fazbear Fever", "Golden Freddy"
         };
         const i32 mode = game.GetCustomMode();
-        if (mode >= 1 && mode <= 10 && m_text)
+        if (mode >= 1 && mode <= 10 && m_text) {
+            // v2.138: the dump's "mode" Text object (font 13) asks for OCR A
+            // Extended - the preset names are drawn in that face.
+            FaceScope fs(m_text, FontFace::OcrAExtended);
             m_text->DrawText((int)((69.0f * kScale + kOffsetX)), (int)(676.0f * kScale),
                              kModes[mode - 1], 0xFFB0B0B0);
+        }
         if (mode >= 1 && mode <= 10 && game.GetChallengeBeat(mode - 1)) {
             // dump: "did challenge" + "did challenge 2" toggle TOGETHER —
             // a beaten preset wears a star on BOTH sides of the mode row

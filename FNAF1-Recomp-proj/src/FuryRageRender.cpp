@@ -258,6 +258,8 @@ void FuryRageRender::RenderLevels(const FuryRageGame& game) {
 
     // ---- HUD ----
     if (m_text) {
+        // v2.138: Tahoma - the only face in Fury's Rage's font bank
+        FaceScope fs(m_text, FontFace::Tahoma);
         char line[96];
         Snprintf(line, sizeof(line), "WAVE %d   SCORE %d", game.GetWave()+1, game.GetScore());
         m_text->DrawText(20, 20, line, 0xFFFFFFFF);

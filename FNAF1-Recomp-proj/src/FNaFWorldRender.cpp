@@ -166,8 +166,16 @@ void FNaFWorldRender::RenderTitle(const FNaFWorldGame& game, f32 time) {
 
     // the frame's String texts (bottom corners, per the rendered layout)
     if (m_text) {
-        m_text->DrawText((i32)(12 * kSx), (i32)(438 * kSy), "v 1.24", 0xFFFFFFFF);
-        m_text->DrawText((i32)(12 * kSx), (i32)(458 * kSy), "Update 2", 0xFFFFFFFF);
+        // v2.138: the title screen's faces - "Update 2" is Times New Roman
+        // (font 14), the copyright line Tahoma (font 20). The dump's version
+        // string asks for "Systemo Linotypeull" - a name the runtime cannot
+        // resolve, so it falls back to the screen's other face.
+        {
+            FaceScope fs(m_text, FontFace::TimesNewRoman);
+            m_text->DrawText((i32)(12 * kSx), (i32)(438 * kSy), "v 1.24", 0xFFFFFFFF);
+            m_text->DrawText((i32)(12 * kSx), (i32)(458 * kSy), "Update 2", 0xFFFFFFFF);
+        }
+        FaceScope fs(m_text, FontFace::Tahoma);
         m_text->DrawText((i32)(600 * kSx), (i32)(458 * kSy),
                          "Copyright (c) 2016 Scott Cawthon", 0xFFFFFFFF);
     }
@@ -382,6 +390,9 @@ void FNaFWorldRender::RenderWorld(const FNaFWorldGame& game) {
 
     // the zone header + token counter (the exe draws zone name plates)
     if (m_text) {
+        // v2.138: the overworld's own face (the dump's zone name object
+        // asks for Tahoma - "Geist Lair")
+        FaceScope fs(m_text, FontFace::Tahoma);
         m_text->DrawText(16, 12, FNaFWorldGame::AreaName(game.GetAreaId()), 0xFFFFFFFF);
         char tok[64];
         Snprintf(tok, sizeof(tok), "Faz Tokens: %u", (unsigned)game.GetFazTokens());
@@ -427,9 +438,13 @@ void FNaFWorldRender::RenderFileSetup(const FNaFWorldGame& game) {
     }
 
     const i32 stage = game.GetFsStage();
+    // v2.138: the file setup screen's own face - every Text object of the
+    // dump's "file setup" frame asks for Verdana ("Text", the mode/summary
+    // texts and the minutes display).
+    FaceScope fs(m_text, FontFace::Verdana);
     // stage 0: the three slot plates, centred
     if (stage == 0) {
-        static const int kSlotImg[3] = { 3338, 3343, 3344 };
+        static const i32 kSlotImg[3] = { 3338, 3343, 3344 };
         // the picked-slot frame first (it slides under the plate)
         DrawCentre(4234, 400.0f, 130.0f + game.GetFsSlot() * 80.0f, 0xFFFFFFFF);
         for (int i = 0; i < 3; ++i) {
@@ -462,6 +477,7 @@ void FNaFWorldRender::RenderFileSetup(const FNaFWorldGame& game) {
     if (m_text) m_text->DrawText(540, 600, "A: confirm   B: back", 0xFFD0D0D0);
 }
 
+
 // ------------------------------------------------------------
 // the world menus (v2.91 WIP): the interaction is fully wired (Y/START ->
 // root -> party/chips/bytes); the frame art (4/7/12) lands next — the
@@ -487,6 +503,9 @@ void FNaFWorldRender::RenderMenu(const FNaFWorldGame& game) {
     m_batch->DrawSolid(160.0f, 60.0f, 960.0f, 600.0f, 0xD8101418);
     const i32 scr = game.GetMenuScreen();
     if (scr == 1) {
+        // v2.138: the menu's own face (the dump's character select object
+        // asks for Tahoma - "HARD MODE")
+        FaceScope fs(m_text, FontFace::Tahoma);
         static const char* kRows[3] = { "PARTY", "CHIPS", "BYTES" };
         for (int i = 0; i < 3; ++i)
             m_text->DrawText(560, 200 + i * 90, kRows[i],
@@ -494,6 +513,8 @@ void FNaFWorldRender::RenderMenu(const FNaFWorldGame& game) {
         return;
     }
     if (scr == 2) {   // PARTY: the four members + the owned list
+        // v2.138: the party names are Tahoma (the dump's "wait|name" object)
+        FaceScope fs(m_text, FontFace::Tahoma);
         m_text->DrawText(220, 100, "PARTY  (L/R member, U/D list, A swap)", 0xFF90EE90);
         for (int i = 0; i < 4; ++i) {
             char line[64];
@@ -507,6 +528,9 @@ void FNaFWorldRender::RenderMenu(const FNaFWorldGame& game) {
         return;
     }
     if (scr == 3) {   // CHIPS: the member row + the 8 chip slots
+        // v2.138: the chips screen asks for OCR A Std (the dump's "chips"
+        // object - "Select up to four chips to activate.")
+        FaceScope fs(m_text, FontFace::OcrAStd);
         m_text->DrawText(220, 100, "CHIPS  (U/D member, L/R chip, A equip)", 0xFF90EE90);
         m_text->DrawText(220, 160 + game.GetMenuMember() * 50,
                          NameOf::Get(game.GetParty(game.GetMenuMember())), 0xFF60FF60);
@@ -520,6 +544,8 @@ void FNaFWorldRender::RenderMenu(const FNaFWorldGame& game) {
         return;
     }
     // BYTES: the owned list (the deploy model is a later mine)
+    // v2.138: the bytes screen asks for OCR A Std too (the dump's "Bytes")
+    FaceScope fs(m_text, FontFace::OcrAStd);
     m_text->DrawText(220, 100, "BYTES", 0xFF90EE90);
     m_text->DrawText(220, 170, "(none collected yet)", 0xFFC0C0C0);
 }
@@ -537,6 +563,8 @@ void FNaFWorldRender::RenderDialogue(const FNaFWorldGame& game) {
     m_batch->DrawSolid(128.0f, 585.0f, 1024.0f, 135.0f, 0xCC101418);
     m_batch->DrawSolid(132.0f, 589.0f, 1016.0f, 127.0f, 0xFF101418);
     // the text line (dump y=400 -> 600 screen, left-aligned with padding)
+    // v2.138: the cinematic dialogue asks for Tahoma (the dump's "dialoge")
+    FaceScope fs(m_text, FontFace::Tahoma);
     m_text->DrawText(180, 620, txt, 0xFFFFFFFF);
     // "press A" hint
     if (game.GetDialogueLine() + 1 < game.GetDialogueLineCount())
@@ -607,9 +635,14 @@ void FNaFWorldRender::RenderBattle(const FNaFWorldGame& game) {
         m_batch->DrawSolid(dx, dy - 14.0f, 66.0f, 8.0f, 0xFF000000);
         m_batch->DrawSolid(dx + 1.0f, dy - 13.0f, 64.0f * frac, 6.0f, 0xFFE04040);
         if (m_text) {
+            // v2.138: the enemy names are Times New Roman (the dump's
+            // overworld "enemy name" object)
+            FaceScope fs(m_text, FontFace::TimesNewRoman);
             m_text->DrawText((i32)dx, (i32)(dy + 70.0f), "MechRab", 0xFFC0C0C0);
         }
     }
+    // v2.138: the battle HUD is Tahoma (the world's UI face)
+    FaceScope fs(m_text, FontFace::Tahoma);
     for (int i = 0; i < 4; ++i) {
         const FwBattleMember& p = b.p[i];
         f32 px, py; FwBattleSlotPx(false, i, px, py);
@@ -653,7 +686,13 @@ void FNaFWorldRender::RenderBattle(const FNaFWorldGame& game) {
 
     // HUD: enemy name top-left, party health bars right (DisplayHUD)
     if (m_text) {
-        m_text->DrawText(20, 16, "MechRab", 0xFFFFFFFF);
+        // v2.138: the enemy name keeps the overworld's Times New Roman, the
+        // rest of the battle HUD is Tahoma (the world's UI face)
+        {
+            FaceScope fs(m_text, FontFace::TimesNewRoman);
+            m_text->DrawText(20, 16, "MechRab", 0xFFFFFFFF);
+        }
+        FaceScope fs(m_text, FontFace::Tahoma);
         m_text->DrawText(1050, 660, "A = attack", 0xFF90EE90);
     }
     for (int i = 0; i < 4; ++i) {

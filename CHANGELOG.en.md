@@ -3,6 +3,41 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.138 — the right font in the right place
+
+- **The faces are finally USED.** The atlas carried 15 faces but every
+  text in the port was drawn with face 0 (Consolas): `SetFace()` had no
+  call sites. Now every game picks the face the dump's own `Text`
+  objects ask for — `TextRenderer::SetFaceByName()` +
+  `fnaf::FaceScope` (switch the face for a block of draws, put the old
+  one back; one renderer is shared by all the games).
+- **The mapping comes from the dumps**, not from taste: FNAF1's title in
+  Lucida Sans Unicode and its night rows in LCD Solid, FNAF2's custom
+  modes in OCR A Extended, FNAF3's vent hint in 5Computers In Love and
+  its extras names in Consolas, FNAF4's talk box and ending in LCD
+  Solid, Sister Location's custom menu in Tw Cen MT Condensed /
+  Terminal / Tahoma, FNaF World's file setup in Verdana, its chips and
+  bytes in OCR A Std, its dialogue and zone header in Tahoma, its
+  version and enemy names in Times New Roman, FIS2's and Fury's Rage's
+  HUD in Tahoma. The full table is in `docs/CTF_FONTS.md`.
+- **The Terminal face is the real thing.** `vga866.fon` is a PE with
+  the font in its resources; FreeType reads it directly, so the atlas
+  carries the actual VGA 8x12 raster cells (1:1, an 8 px advance) — the
+  face the CTF runtime asked Windows for. `app866.fon` (the 4x6
+  "application" variant) is in the pack too, but the games ask for
+  "Terminal", which is `vga866.fon`.
+- **The atlas grew to 17 faces** (Terminal and Sitka Text added) and the
+  advances are proportional per face now (a monospace face keeps the
+  fixed 10 px cell advance the port's own UI is laid out for).
+- **Two baking bugs fixed.** The raster face drew every glyph into the
+  first cell (94 empty cells), and the TTF faces lost their descenders
+  (the underscore, the tail of g/p/y fell out of the 16 px cell and came
+  out EMPTY - a white square). The generator now fits the size to the
+  cell by the INK box, not by the em box.
+- **`docs/fonts-preview.png`** shows every face with a sample line,
+  rendered the way `TextRenderer` renders it
+  (`tools/preview_font_atlas.py`).
+
 ## v2.137 — the font pipeline: one mega atlas with every face
 
 - **One atlas, many faces.** The idea the Clickteam games use (a QuickFont

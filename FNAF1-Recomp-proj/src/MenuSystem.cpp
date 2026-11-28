@@ -152,11 +152,16 @@ void MenuSystem::Render(TextRenderer* renderer, i32 screenW, i32 screenH) const
 
     if (m_screen == MENU_MAIN) {
         const i32 x = 120;
-        // Title like original game
-        renderer->DrawText(x, 100, "Five", TextColor::WHITE);
-        renderer->DrawText(x, 135, "Nights", TextColor::WHITE);
-        renderer->DrawText(x, 170, "at", TextColor::WHITE);
-        renderer->DrawText(x, 205, "Freddy's", TextColor::WHITE);
+        // v2.138: the title block uses the face the dump's title frame asks
+        // for (Lucida Sans Unicode - the "v 1.132" object), the menu rows
+        // and the hints Consolas (FNAF1's own UI face: "Night", "Loading...")
+        {
+            FaceScope fs(renderer, FontFace::LucidaSansUnicode);
+            renderer->DrawText(x, 100, "Five", TextColor::WHITE);
+            renderer->DrawText(x, 135, "Nights", TextColor::WHITE);
+            renderer->DrawText(x, 170, "at", TextColor::WHITE);
+            renderer->DrawText(x, 205, "Freddy's", TextColor::WHITE);
+        }
         // v2.7.4: the old stub "Demo" text here is removed -- the running
         // title is the pak-art GameRender::RenderTitle; this stub block is
         // not even reached for MENU_MAIN (main.cpp skips it)
@@ -170,6 +175,7 @@ void MenuSystem::Render(TextRenderer* renderer, i32 screenW, i32 screenH) const
             { MENU_OPT_NEW_GAME, "New Game" },
             { MENU_OPT_CONTINUE, "Continue" }
         };
+        FaceScope ui(renderer, FontFace::Consolas);
         for (int i = 0; i < 2; ++i) {
             int id = opts[i].id;
             bool selected = (m_mainSelection == id);
@@ -191,7 +197,11 @@ void MenuSystem::Render(TextRenderer* renderer, i32 screenW, i32 screenH) const
         }
 
         // Version / copyright like original
-        renderer->DrawText(20, screenH - 30, "v 1.13", TextColor::GRAY);
+        {
+            // the dump's version string is Lucida Sans Unicode
+            FaceScope fs(renderer, FontFace::LucidaSansUnicode);
+            renderer->DrawText(20, screenH - 30, "v 1.13", TextColor::GRAY);
+        }
         char cr[64];
         sprintf(cr, "©2014 Scott Cawthon");
         renderer->DrawText(screenW - 300, screenH - 30, cr, TextColor::GRAY);
@@ -199,29 +209,40 @@ void MenuSystem::Render(TextRenderer* renderer, i32 screenW, i32 screenH) const
     }
 
     // common title for other screens
-    renderer->DrawTextCentered(120, "FIVE NIGHTS AT FREDDY'S", TextColor::WHITE, screenW);
-    renderer->DrawTextCentered(150, "Recompilation Build", TextColor::GRAY, screenW);
-    renderer->DrawTextCentered(170, "Xbox 360", TextColor::DARK_GRAY, screenW);
+    {
+        FaceScope fs(renderer, FontFace::LucidaSansUnicode);
+        renderer->DrawTextCentered(120, "FIVE NIGHTS AT FREDDY'S", TextColor::WHITE, screenW);
+        renderer->DrawTextCentered(150, "Recompilation Build", TextColor::GRAY, screenW);
+        renderer->DrawTextCentered(170, "Xbox 360", TextColor::DARK_GRAY, screenW);
+    }
 
     if (m_screen == MENU_MAIN) {
     } else if (m_screen == MENU_NIGHT_SELECT) {
-        renderer->DrawTextCentered(220, "SELECT NIGHT", TextColor::YELLOW, screenW);
-        // Grid 1-7
-        const i32 startY = 280;
-        for (int n = 1; n <= 7; ++n) {
-            bool sel = (n == m_nightSelection);
-            bool unlocked = (n <= m_unlockedNight);
-            u32 col;
-            if (!unlocked) col = TextColor::DARK_GRAY;
-            else if (sel) col = TextColor::YELLOW;
-            else col = TextColor::WHITE;
-            char buf[32];
-            if (sel) sprintf(buf, "> NIGHT %d <", n);
-            else sprintf(buf, "  NIGHT %d  ", n);
-            if (!unlocked) sprintf(buf, "  NIGHT %d [LOCKED]  ", n);
-            renderer->DrawTextCentered(startY + (n-1)*32, buf, col, screenW);
+        // v2.138: the night card of the dump asks for LCD Solid ("12:00 AM /
+        // 7th Night") - the night rows use it, the control hint Consolas.
+        {
+            FaceScope fs(renderer, FontFace::LcdSolid);
+            renderer->DrawTextCentered(220, "SELECT NIGHT", TextColor::YELLOW, screenW);
+            // Grid 1-7
+            const i32 startY = 280;
+            for (int n = 1; n <= 7; ++n) {
+                bool sel = (n == m_nightSelection);
+                bool unlocked = (n <= m_unlockedNight);
+                u32 col;
+                if (!unlocked) col = TextColor::DARK_GRAY;
+                else if (sel) col = TextColor::YELLOW;
+                else col = TextColor::WHITE;
+                char buf[32];
+                if (sel) sprintf(buf, "> NIGHT %d <", n);
+                else sprintf(buf, "  NIGHT %d  ", n);
+                if (!unlocked) sprintf(buf, "  NIGHT %d [LOCKED]  ", n);
+                renderer->DrawTextCentered(startY + (n-1)*32, buf, col, screenW);
+            }
         }
-        renderer->DrawTextCentered(screenH - 80, "A : Start   B : Back", TextColor::DARK_GRAY, screenW);
+        {
+            FaceScope fs(renderer, FontFace::Consolas);
+            renderer->DrawTextCentered(screenH - 80, "A : Start   B : Back", TextColor::DARK_GRAY, screenW);
+        }
     }
     else if (m_screen == MENU_EXTRAS) {
         renderer->DrawTextCentered(240, "EXTRAS", TextColor::YELLOW, screenW);

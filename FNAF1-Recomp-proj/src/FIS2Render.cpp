@@ -184,6 +184,9 @@ void FIS2Render::RenderLevel(const FIS2Game& game) {
 
     // ---- HUD ----
     if (m_text) {
+        // v2.138: Tahoma - FIS2's own face (14 of the 23 font-bank entries:
+        // "PRESS ENTER", "Good luck!", the boss dialogue)
+        FaceScope fs(m_text, FontFace::Tahoma);
         char line[96];
         Snprintf(line, sizeof(line), "HP %3d/%3d  AMMO %3d/%3d",
                  game.GetHealth(), game.GetMaxHealth(), game.GetAmmo(), game.GetMaxAmmo());

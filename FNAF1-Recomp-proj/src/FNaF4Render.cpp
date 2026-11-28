@@ -550,6 +550,8 @@ void FNaF4Render::RenderCutscene(const FNaF4Game& game) {
     // on the console is the game's serif; the stub shows its own).
     Draw(1083, 106.0f, 66.0f, 812.0f, 158.0f, 0xFFFFFFFF);
     if (m_text && cs.lineCount > 0) {
+        // v2.138: the dump's "talk box" Text object asks for LCD Solid
+        FaceScope fs(m_text, FontFace::LcdSolid);
         const char* line = Fnaf4CsLineText(cs.curLine);
         if (line)
             m_text->DrawText(150, 110, line, Fnaf4CsLineColor(cs.curLine));
@@ -583,6 +585,8 @@ void FNaF4Render::RenderEnding(const FNaF4Game& game) {
     DrawNat(1169, 780.0f, 540.0f, 0xFFFFFFFF);
     Draw(1083, 140.0f, 100.0f, 812.0f, 158.0f, 0xFFFFFFFF);
     if (m_text) {
+        // v2.138: the ending's "talk box" object asks for LCD Solid too
+        FaceScope fs(m_text, FontFace::LcdSolid);
         const i32 row = game.GetEndLine();
         const char* line = Fnaf4EndLineText(row);
         if (line) {

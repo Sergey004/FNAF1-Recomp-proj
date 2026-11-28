@@ -654,7 +654,10 @@ void FNaF3Render::RenderMap(const FNaF3Game& game) {
         // v2.99: the dump's own vent-map hint (the frame's String object —
         // "To seal a vent, double-click the vent cam button."), shown while
         // the vent map is up; the port font stands in for the TTF
+        // v2.138: FNAF3's own UI face is 5Computers In Love (10 of the 15
+        // font-bank entries) - the hint uses it.
         if (m_text) {
+            FaceScope fs(m_text, FontFace::ComputersInLove);
             m_text->DrawText((int)((350.0f * kScale + kOffsetX)), (int)(398.0f * kScale),
                              "To seal a vent, double-click", 0xFFFFFFFF);
             m_text->DrawText((int)((350.0f * kScale + kOffsetX)), (int)(424.0f * kScale),
@@ -1181,9 +1184,12 @@ void FNaF3Render::RenderExtras(const FNaF3Game& game, f32 time) {
             "Phantom Chica", "Phantom Freddy", "Phantom Puppet"
         };
         Draw(kViewer[ex.viewer], 412.0f, 120.0f, 200.0f, 220.0f, 0xFFFFFFFF);
-        if (m_text)
+        if (m_text) {
+            // v2.138: the extras "name" Text object asks for Consolas (font 5)
+            FaceScope fs(m_text, FontFace::Consolas);
             m_text->DrawText((int)((416.0f * kScale + kOffsetX)), (int)(694.0f * kScale),
                              kNames[ex.viewer], 0xFFFFFFFF);
+        }
     } else if (ex.row == 1 && game.IsGoodEnd()) {
         // "play game" plate (img 436) at its dump spot; the pick name sits
         // on the same "name" object spot (no dump strings exist for these —
@@ -1193,9 +1199,18 @@ void FNaF3Render::RenderExtras(const FNaF3Game& game, f32 time) {
             "BB's Air Adventure", "Mangle's Quest", "Chica's Party",
             "Stage01", "Glitch Minigame"
         };
-        if (m_text)
+        // v2.138: each minigame title keeps the face of its own dump frame:
+        // BB / Mangle / Chica -> 5Computers In Love, Stage01 -> LCD Solid.
+        static const char* const kMgFace[5] = {
+            FontFace::ComputersInLove, FontFace::ComputersInLove,
+            FontFace::ComputersInLove, FontFace::LcdSolid,
+            FontFace::LcdSolid
+        };
+        if (m_text) {
+            FaceScope fs(m_text, kMgFace[ex.mgPick]);
             m_text->DrawText((int)((416.0f * kScale + kOffsetX)), (int)(694.0f * kScale),
                              kMg[ex.mgPick], 0xFFFFFFFF);
+        }
     } else if (ex.row == 2 && game.IsBeat6()) {
         // the jumpscare viewer (the six anims; play the pick as a hold)
         if (ex.jsT > 0.0f) {

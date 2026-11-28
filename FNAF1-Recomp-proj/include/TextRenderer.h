@@ -53,6 +53,10 @@ public:
     // idea the Clickteam games use). Pick the face for the next draws;
     // face 0 is the port's UI face. The names are in g_fontFaceNames[].
     void SetFace(i32 face);
+    // pick a face by the name the CTF font bank uses ("Tahoma", "LCD
+    // Solid", ...) - the atlas can be re-baked in any order. Returns false
+    // when the atlas has no such face (the current face is kept).
+    bool SetFaceByName(const char* name);
     i32  GetFace() const { return m_face; }
     static i32 FaceCount() { return FONT_ATLAS_FACES; }
     static const char* FaceName(i32 face) {
@@ -88,6 +92,51 @@ namespace TextColor {
     static const u32 POWER_RED   = 0xFFFF4444;
     static const u32 CAMERA_NAME = 0xFFFFCC00;
 }
+
+// v2.138: the CTF faces (the names the Clickteam font banks use - they must
+// match g_fontFaceNames[] in font_atlas.h). Every text the games show is
+// drawn with the face the dump asks for; see docs/CTF_FONTS.md.
+namespace FontFace {
+    static const char* const Consolas           = "Consolas";
+    static const char* const Tahoma             = "Tahoma";
+    static const char* const TimesNewRoman      = "Times New Roman";
+    static const char* const Arial              = "Arial";
+    static const char* const Verdana            = "Verdana";
+    static const char* const TrebuchetMS        = "Trebuchet MS";
+    static const char* const ArialNarrow        = "Arial Narrow";
+    static const char* const BookAntiqua        = "Book Antiqua";
+    static const char* const EdwardianScriptITC = "Edwardian Script ITC";
+    static const char* const LucidaSansUnicode  = "Lucida Sans Unicode";
+    static const char* const TwCenMT            = "Tw Cen MT Condensed";
+    static const char* const SitkaText          = "Sitka Text";
+    static const char* const Terminal           = "Terminal";
+    static const char* const LcdSolid           = "LCD Solid";
+    static const char* const ComputersInLove    = "5Computers In Love";
+    static const char* const OcrAExtended       = "OCR A Extended";
+    static const char* const OcrAStd            = "OCR A Std";
+}
+
+// v2.138: switch the face for a block of draws and put the old one back
+// (one TextRenderer is shared by every game). Use it like:
+//     FaceScope fs(m_text, FontFace::LcdSolid);
+//     m_text->DrawText(...);
+class FaceScope {
+public:
+    FaceScope(TextRenderer* t, const char* face)
+        : m_text(t)
+        , m_prev(t ? t->GetFace() : 0)
+    {
+        if (m_text) m_text->SetFaceByName(face);
+    }
+    ~FaceScope() {
+        if (m_text) m_text->SetFace(m_prev);
+    }
+private:
+    FaceScope(const FaceScope&);
+    FaceScope& operator=(const FaceScope&);
+    TextRenderer* m_text;
+    i32           m_prev;
+};
 
 } // namespace fnaf
 
