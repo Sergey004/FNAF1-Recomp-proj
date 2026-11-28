@@ -25,7 +25,6 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <None Include="achievements.xml" />
     <None Include="achievements_pics\ach_420.png">
       <Filter>achievements_pics</Filter>
     </None>
@@ -617,61 +616,25 @@
     <None Include="fonts\Fonts\Display\OCR A Extended Regular.ttf">
       <Filter>Fonts</Filter>
     </None>
-    <None Include="fonts\Fonts\Display\OCR A Extended Regular.ttf:Zone.Identifier">
-      <Filter>Fonts</Filter>
-    </None>
     <None Include="fonts\Fonts\Display\OCR A Medium.ttf">
-      <Filter>Fonts</Filter>
-    </None>
-    <None Include="fonts\Fonts\Display\OCR A Medium.ttf:Zone.Identifier">
       <Filter>Fonts</Filter>
     </None>
     <None Include="fonts\Fonts\Display\OCR A Std Medium.ttf">
       <Filter>Fonts</Filter>
     </None>
-    <None Include="fonts\Fonts\Display\OCR A Std Medium.ttf:Zone.Identifier">
-      <Filter>Fonts</Filter>
-    </None>
     <None Include="fonts\Fonts\Display\OCR A Std.ttf">
-      <Filter>Fonts</Filter>
-    </None>
-    <None Include="fonts\Fonts\Display\OCR A Std.ttf:Zone.Identifier">
       <Filter>Fonts</Filter>
     </None>
     <None Include="fonts\Fonts\Display\OCRAStd.otf">
       <Filter>Fonts</Filter>
     </None>
-    <None Include="fonts\Fonts\Display\OCRAStd.otf:Zone.Identifier">
-      <Filter>Fonts</Filter>
-    </None>
-    <None Include="fonts\Fonts\Display\terminus-font-4.49.1.tar.gz">
-      <Filter>Fonts</Filter>
-    </None>
-    <None Include="fonts\Fonts\Display\terminus-font-4.49.1.tar.gz:Zone.Identifier">
-      <Filter>Fonts</Filter>
-    </None>
-    <None Include="fonts\Fonts\Display\terminus-font-4.49.exe">
-      <Filter>Fonts</Filter>
-    </None>
-    <None Include="fonts\Fonts\Display\terminus-font-4.49.exe:Zone.Identifier">
-      <Filter>Fonts</Filter>
-    </None>
     <None Include="fonts\Fonts\Display\5computers-in-love.ttf\5computers-in-love.ttf">
-      <Filter>Fonts</Filter>
-    </None>
-    <None Include="fonts\Fonts\Display\5computers-in-love.ttf\5computers-in-love.ttf:Zone.Identifier">
       <Filter>Fonts</Filter>
     </None>
     <None Include="fonts\Fonts\Display\5computers-in-love.ttf\license.txt">
       <Filter>Fonts</Filter>
     </None>
-    <None Include="fonts\Fonts\Display\5computers-in-love.ttf\license.txt:Zone.Identifier">
-      <Filter>Fonts</Filter>
-    </None>
     <None Include="fonts\Fonts\Display\5computers-in-love.ttf\readme.txt">
-      <Filter>Fonts</Filter>
-    </None>
-    <None Include="fonts\Fonts\Display\5computers-in-love.ttf\readme.txt:Zone.Identifier">
       <Filter>Fonts</Filter>
     </None>
     <None Include="fonts\Fonts\Script\ComicNeue-Bold.otf">
