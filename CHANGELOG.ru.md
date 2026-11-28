@@ -11,11 +11,13 @@
   сеткой внутри ОДНОГО png (11 гарнитур, 960x320). `TextRenderer::SetFace()`
   выбирает блок, а в заголовке лежат имя гарнитуры и её шаг по глифу
   (`g_fontAdvances[][]`).
-- **Запечены те гарнитуры, которые просят игры.** В атласе Consolas
-  (лицо 0, UI порта), Tahoma, Times New Roman, Arial, Verdana,
+- **Запечены те гарнитуры, которые просят игры.** 15 лиц в одном атласе:
+  Consolas (лицо 0, UI порта), Tahoma, Times New Roman, Arial, Verdana,
   Trebuchet MS, Arial Narrow, Book Antiqua, Edwardian Script ITC,
-  Lucida Sans Unicode и Tw Cen MT Condensed — те лица, которые запрашивает
-  банк шрифтов CTF в дампах игр.
+  Lucida Sans Unicode, Tw Cen MT Condensed, LCD Solid,
+  5Computers In Love, OCR A Extended и OCR A Std — их запрашивает банк
+  шрифтов CTF в дампах игр (у последних четырёх виндового оригинала нет,
+  поэтому стоят свободные файлы пакета).
 - **Шрифты лежат в проекте.** В `fonts/` — свободные замены (OFL/Apache,
   тексты лицензий в `fonts/Licenses/`), в `fonts/Windows/` — подходящие
   виндовые оригиналы, скопированные из `C:\Windows\Fonts` для машины

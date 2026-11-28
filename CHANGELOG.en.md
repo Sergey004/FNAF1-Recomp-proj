@@ -11,11 +11,13 @@ comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
   grid inside ONE png (11 faces, 960x320). `TextRenderer::SetFace()` picks
   the block and the header carries the per-face, per-glyph advance
   (`g_fontAdvances[][]`) plus the face names.
-- **The faces the games ask for are baked.** The atlas holds Consolas
-  (face 0, the port's UI), Tahoma, Times New Roman, Arial, Verdana,
-  Trebuchet MS, Arial Narrow, Book Antiqua, Edwardian Script ITC,
-  Lucida Sans Unicode and Tw Cen MT Condensed - the faces the CTF font
-  bank of the dumped games asks for.
+- **The faces the games ask for are baked.** 15 faces in one atlas:
+  Consolas (face 0, the port's UI), Tahoma, Times New Roman, Arial,
+  Verdana, Trebuchet MS, Arial Narrow, Book Antiqua, Edwardian Script
+  ITC, Lucida Sans Unicode, Tw Cen MT Condensed, LCD Solid,
+  5Computers In Love, OCR A Extended and OCR A Std - the CTF font bank
+  of the dumped games asks for these (the last four have no Windows
+  original, so the free files of the pack stand in).
 - **The fonts live in the project.** `fonts/` holds the free substitutes
   (OFL/Apache, the licence texts in `fonts/Licenses/`) and
   `fonts/Windows/` the matching Windows originals copied from

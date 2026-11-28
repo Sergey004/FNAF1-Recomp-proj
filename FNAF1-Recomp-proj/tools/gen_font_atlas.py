@@ -12,7 +12,7 @@ The face names and the per-face, per-glyph advances live in the header;
 the renderer picks the face with TextRenderer::SetFace().
 
 Usage:
-    python3 gen_font_atlas.py <font.ttf[:size]> [<font.ttf[:size]> ...]
+    python3 gen_font_atlas.py <font.ttf[:size[:Name]]> [<font.ttf[:size[:Name]]> ...]
                               [--out font_atlas.h] [--proportional]
 
     --proportional   bake the face's own advances (the default keeps the
@@ -151,18 +151,35 @@ def emit_header(png_bytes, faces, all_advances, out_path):
 
 
 def parse_face(arg):
-    """face.ttf[:size] -> (path, size, name)"""
+    """face.ttf[:size] -> (path, size, name); the name is the family name"""
     path = arg
     size = DEFAULT_SIZE
-    if ":" in arg:
-        path, tail = arg.rsplit(":", 1)
-        if tail.isdigit():
-            size = int(tail)
+    want = ""
+    head, sep, tail = arg.rpartition(":")
+    if sep and tail.isdigit():          # path:size
+        size = int(tail)
+        path = head
+    elif sep:                          # path:size:Name
+        path, sep2, size_text = head.rpartition(":")
+        if not sep2:
+            path, size_text = head, ""
+        size = int(size_text) if size_text.isdigit() else size
+        want = tail
     name = path.replace("\\", "/").split("/")[-1]
     for suffix in (".ttf", ".otf", ".TTF", ".OTF"):
         if name.endswith(suffix):
             name = name[:-len(suffix)]
             break
+    if want:
+        name = want
+    else:
+        try:
+            # the font's own family name (what the game would ask for)
+            fam = ImageFont.truetype(path, size).getname()[0]
+            if fam:
+                name = fam
+        except Exception:
+            pass
     return path, size, name
 
 
