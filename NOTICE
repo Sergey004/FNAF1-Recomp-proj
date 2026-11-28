@@ -11,5 +11,16 @@ repository. It grants no rights to the games, their assets or their marks.
 
 Third-party material:
 - include/SMC.h: adapted from Lightshow by DerfJagged, which uses smc.h
+- fonts/Fonts: the free substitute faces for the Clickteam fonts the
+  games ask for (Cinzel, Cinzel Decorative, EB Garamond, LCD Solid,
+  Lato, PT Sans Narrow, Roboto, DejaVu, Noto, Liberation, Comic Neue,
+  Lobster Two). Their licence texts are in fonts/Licenses - all of them
+  are SIL OFL 1.1, Apache 2.0 or the DejaVu/ParaType free licences.
+  fonts/FONT-MAPPING.csv maps every face the games request to the
+  substitute that stands in for it.
+- fonts/Windows: the matching Windows faces (Microsoft/Monotype), copied
+  from C:\Windows\Fonts for the build machine. They are NOT committed -
+  they are listed in .gitignore and only the mapping and the instructions
+  are in the repository.
 - Xbox 360 XDK headers and libraries are not included. They are proprietary
   to Microsoft and require your own license.

@@ -17,6 +17,14 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <Filter Include="Fonts">
+      <UniqueIdentifier>{7c0f4e21-6b4d-4b1f-9a1c-2f0d5e8a1b01}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Fonts\Windows">
+      <UniqueIdentifier>{7c0f4e21-6b4d-4b1f-9a1c-2f0d5e8a1b02}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
     <None Include="achievements.xml" />
     <None Include="achievements_pics\ach_420.png">
       <Filter>achievements_pics</Filter>
@@ -397,5 +405,538 @@
     <ClCompile Include="src\FuryRageRender.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="fonts\FONT-MAPPING.csv">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\FONT-SHA256SUMS.txt">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\INTEGRATION-NOTES.md">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\README.md">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\README_RU.md">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Sources\FONTSWAN-NOTES.md">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Sources\UPSTREAM-SOURCES.md">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Windows\ARIALN.TTF">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Windows\ARIALNB.TTF">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Windows\ARIALNBI.TTF">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Windows\ARIALNI.TTF">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Windows\BKANT.TTF">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Windows\FONT-MAPPING-WINDOWS.csv">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Windows\ITCBLKAD.TTF">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Windows\README.md">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Windows\SitkaVF-Italic.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Windows\SitkaVF.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Windows\TCM_____.TTF">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Windows\app866.fon">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Windows\arial.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Windows\arialbd.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Windows\arialbi.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Windows\ariali.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Windows\consola.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Windows\consolab.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Windows\consolai.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Windows\consolaz.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Windows\l_10646.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Windows\tahoma.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Windows\tahomabd.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Windows\times.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Windows\timesbd.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Windows\timesbi.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Windows\timesi.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Windows\trebuc.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Windows\trebucbd.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Windows\trebucbi.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Windows\trebucit.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Windows\verdana.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Windows\verdanab.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Windows\verdanai.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Windows\vga866.fon">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Tools\Get-OptionalFonts.ps1">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Metric\LiberationMono-Bold.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Metric\LiberationMono-BoldItalic.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Metric\LiberationMono-Italic.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Metric\LiberationMono-Regular.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Metric\LiberationSans-Bold.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Metric\LiberationSans-BoldItalic.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Metric\LiberationSans-Italic.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Metric\LiberationSans-Regular.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Metric\LiberationSansNarrow-Bold.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Metric\LiberationSansNarrow-BoldItalic.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Metric\LiberationSansNarrow-Italic.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Metric\LiberationSansNarrow-Regular.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Metric\LiberationSerif-Bold.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Metric\LiberationSerif-BoldItalic.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Metric\LiberationSerif-Italic.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Metric\LiberationSerif-Regular.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Display\Cinzel-Black.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Display\Cinzel-Bold.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Display\Cinzel-Regular.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Display\CinzelDecorative-Black.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Display\CinzelDecorative-Bold.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Display\CinzelDecorative-Regular.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Display\EBGaramond12-Bold.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Display\EBGaramond12-Italic.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Display\EBGaramond12-Regular.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Display\LcdSolid-VPzB.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Display\OCR A Extended Regular.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Display\OCR A Extended Regular.ttf:Zone.Identifier">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Display\OCR A Medium.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Display\OCR A Medium.ttf:Zone.Identifier">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Display\OCR A Std Medium.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Display\OCR A Std Medium.ttf:Zone.Identifier">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Display\OCR A Std.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Display\OCR A Std.ttf:Zone.Identifier">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Display\OCRAStd.otf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Display\OCRAStd.otf:Zone.Identifier">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Display\terminus-font-4.49.1.tar.gz">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Display\terminus-font-4.49.1.tar.gz:Zone.Identifier">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Display\terminus-font-4.49.exe">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Display\terminus-font-4.49.exe:Zone.Identifier">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Display\5computers-in-love.ttf\5computers-in-love.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Display\5computers-in-love.ttf\5computers-in-love.ttf:Zone.Identifier">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Display\5computers-in-love.ttf\license.txt">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Display\5computers-in-love.ttf\license.txt:Zone.Identifier">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Display\5computers-in-love.ttf\readme.txt">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Display\5computers-in-love.ttf\readme.txt:Zone.Identifier">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Script\ComicNeue-Bold.otf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Script\ComicNeue-BoldItalic.otf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Script\ComicNeue-Italic.otf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Script\ComicNeue-Regular.otf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Script\LobsterTwo-Bold.otf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Script\LobsterTwo-BoldItalic.otf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Script\LobsterTwo-Italic.otf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Script\LobsterTwo-Regular.otf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\General\DejaVuSans-Bold.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\General\DejaVuSans-BoldOblique.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\General\DejaVuSans-Oblique.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\General\DejaVuSans.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\General\DejaVuSansMono-Bold.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\General\DejaVuSansMono-BoldOblique.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\General\DejaVuSansMono-Oblique.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\General\DejaVuSansMono.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\General\DejaVuSerif-Bold.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\General\DejaVuSerif-BoldItalic.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\General\DejaVuSerif-Italic.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\General\DejaVuSerif.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\General\NotoSans-Bold.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\General\NotoSans-BoldItalic.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\General\NotoSans-Italic.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\General\NotoSans-Regular.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\General\NotoSansMono-Bold.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\General\NotoSansMono-Regular.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\General\NotoSerif-Bold.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\General\NotoSerif-BoldItalic.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\General\NotoSerif-Italic.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\General\NotoSerif-Regular.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Extras\Lato-Bold.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Extras\Lato-BoldItalic.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Extras\Lato-Italic.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Extras\Lato-Regular.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Extras\PTN57F.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Extras\PTN77F.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Extras\Roboto-Bold.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Extras\Roboto-BoldItalic.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Extras\Roboto-Italic.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Fonts\Extras\Roboto-Regular.ttf">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Licenses\Apache-2.0.txt">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Licenses\Cinzel-Decorative-OFL-1.1.txt">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Licenses\Cinzel-OFL-1.1.txt">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Licenses\Comic-Neue-OFL-1.1.txt">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Licenses\DejaVu-Bitstream-Vera-license-and-copyright.txt">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Licenses\EB-Garamond-OFL-1.1-and-copyright.txt">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Licenses\Lato-OFL-1.1-and-copyright.txt">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Licenses\Liberation-Fonts-OFL-1.1-and-copyright.txt">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Licenses\Lobster-Two-OFL-1.1.txt">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Licenses\Noto-OFL-1.1-and-copyright.txt">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Licenses\ParaType-Free-Font-License-and-copyright.txt">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Licenses\README.md">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Licenses\Roboto-Apache-2.0-and-copyright.txt">
+      <Filter>Fonts</Filter>
+    </None>
+    <None Include="fonts\Windows\ARIALN.TTF">
+      <Filter>Fonts\Windows</Filter>
+    </None>
+    <None Include="fonts\Windows\ARIALNB.TTF">
+      <Filter>Fonts\Windows</Filter>
+    </None>
+    <None Include="fonts\Windows\ARIALNBI.TTF">
+      <Filter>Fonts\Windows</Filter>
+    </None>
+    <None Include="fonts\Windows\ARIALNI.TTF">
+      <Filter>Fonts\Windows</Filter>
+    </None>
+    <None Include="fonts\Windows\BKANT.TTF">
+      <Filter>Fonts\Windows</Filter>
+    </None>
+    <None Include="fonts\Windows\FONT-MAPPING-WINDOWS.csv">
+      <Filter>Fonts\Windows</Filter>
+    </None>
+    <None Include="fonts\Windows\ITCBLKAD.TTF">
+      <Filter>Fonts\Windows</Filter>
+    </None>
+    <None Include="fonts\Windows\README.md">
+      <Filter>Fonts\Windows</Filter>
+    </None>
+    <None Include="fonts\Windows\SitkaVF-Italic.ttf">
+      <Filter>Fonts\Windows</Filter>
+    </None>
+    <None Include="fonts\Windows\SitkaVF.ttf">
+      <Filter>Fonts\Windows</Filter>
+    </None>
+    <None Include="fonts\Windows\TCM_____.TTF">
+      <Filter>Fonts\Windows</Filter>
+    </None>
+    <None Include="fonts\Windows\app866.fon">
+      <Filter>Fonts\Windows</Filter>
+    </None>
+    <None Include="fonts\Windows\arial.ttf">
+      <Filter>Fonts\Windows</Filter>
+    </None>
+    <None Include="fonts\Windows\arialbd.ttf">
+      <Filter>Fonts\Windows</Filter>
+    </None>
+    <None Include="fonts\Windows\arialbi.ttf">
+      <Filter>Fonts\Windows</Filter>
+    </None>
+    <None Include="fonts\Windows\ariali.ttf">
+      <Filter>Fonts\Windows</Filter>
+    </None>
+    <None Include="fonts\Windows\consola.ttf">
+      <Filter>Fonts\Windows</Filter>
+    </None>
+    <None Include="fonts\Windows\consolab.ttf">
+      <Filter>Fonts\Windows</Filter>
+    </None>
+    <None Include="fonts\Windows\consolai.ttf">
+      <Filter>Fonts\Windows</Filter>
+    </None>
+    <None Include="fonts\Windows\consolaz.ttf">
+      <Filter>Fonts\Windows</Filter>
+    </None>
+    <None Include="fonts\Windows\l_10646.ttf">
+      <Filter>Fonts\Windows</Filter>
+    </None>
+    <None Include="fonts\Windows\tahoma.ttf">
+      <Filter>Fonts\Windows</Filter>
+    </None>
+    <None Include="fonts\Windows\tahomabd.ttf">
+      <Filter>Fonts\Windows</Filter>
+    </None>
+    <None Include="fonts\Windows\times.ttf">
+      <Filter>Fonts\Windows</Filter>
+    </None>
+    <None Include="fonts\Windows\timesbd.ttf">
+      <Filter>Fonts\Windows</Filter>
+    </None>
+    <None Include="fonts\Windows\timesbi.ttf">
+      <Filter>Fonts\Windows</Filter>
+    </None>
+    <None Include="fonts\Windows\timesi.ttf">
+      <Filter>Fonts\Windows</Filter>
+    </None>
+    <None Include="fonts\Windows\trebuc.ttf">
+      <Filter>Fonts\Windows</Filter>
+    </None>
+    <None Include="fonts\Windows\trebucbd.ttf">
+      <Filter>Fonts\Windows</Filter>
+    </None>
+    <None Include="fonts\Windows\trebucbi.ttf">
+      <Filter>Fonts\Windows</Filter>
+    </None>
+    <None Include="fonts\Windows\trebucit.ttf">
+      <Filter>Fonts\Windows</Filter>
+    </None>
+    <None Include="fonts\Windows\verdana.ttf">
+      <Filter>Fonts\Windows</Filter>
+    </None>
+    <None Include="fonts\Windows\verdanab.ttf">
+      <Filter>Fonts\Windows</Filter>
+    </None>
+    <None Include="fonts\Windows\verdanai.ttf">
+      <Filter>Fonts\Windows</Filter>
+    </None>
+    <None Include="fonts\Windows\vga866.fon">
+      <Filter>Fonts\Windows</Filter>
+    </None>
   </ItemGroup>
 </Project>

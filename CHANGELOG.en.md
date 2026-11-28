@@ -3,6 +3,30 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.137 — the font pipeline: one mega atlas with every face
+
+- **One atlas, many faces.** The idea the Clickteam games use (a QuickFont
+  is one sheet of cells): `include/font_atlas.h` is now a MEGA atlas -
+  every face owns a 10x10 block of 16x16 cells and the blocks sit in a
+  grid inside ONE png (11 faces, 960x320). `TextRenderer::SetFace()` picks
+  the block and the header carries the per-face, per-glyph advance
+  (`g_fontAdvances[][]`) plus the face names.
+- **The faces the games ask for are baked.** The atlas holds Consolas
+  (face 0, the port's UI), Tahoma, Times New Roman, Arial, Verdana,
+  Trebuchet MS, Arial Narrow, Book Antiqua, Edwardian Script ITC,
+  Lucida Sans Unicode and Tw Cen MT Condensed - the faces the CTF font
+  bank of the dumped games asks for.
+- **The fonts live in the project.** `fonts/` holds the free substitutes
+  (OFL/Apache, the licence texts in `fonts/Licenses/`) and
+  `fonts/Windows/` the matching Windows originals copied from
+  `C:\Windows\Fonts` for the build machine (Microsoft/Monotype files, so
+  they are not committed - only the mapping and the instructions are).
+  `fonts/FONT-MAPPING.csv` maps every face the games request to its
+  substitute, `fonts/Windows/FONT-MAPPING-WINDOWS.csv` to the original.
+- **`gen_font_atlas.py` takes several faces** (`font.ttf[:size] ...`,
+  `--proportional` for a face's own advances) and the VS project shows
+  the fonts folder.
+
 ## v2.135 — Fury's Rage: the level follows the dump's sections
 
 - **The level is no longer a made-up wave loop.** The dump's frame 4 has

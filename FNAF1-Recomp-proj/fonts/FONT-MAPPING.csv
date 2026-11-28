@@ -1,0 +1,30 @@
+original_face,uses_in_inventory,replacement_family,asset_or_download,mapping_kind,metric_status,notes
+Tahoma,48,Noto Sans,Fonts/General/NotoSans-Regular.ttf,visual fallback,not metric-compatible,"Broad, neutral UI sans. Open Metric Fonts Tamarack is a closer metric-matched option; optional downloader included."
+Terminal,18,DejaVu Sans Mono,Fonts/General/DejaVuSansMono.ttf,visual fallback,not bitmap-compatible,Scalable monospace substitute; not the original MS raster Terminal face.
+Times New Roman,12,Liberation Serif,Fonts/Metric/LiberationSerif-Regular.ttf,metric substitute,metric-compatible family,Use the matching bold/italic files for styles.
+Consolas,9,Noto Sans Mono,Fonts/General/NotoSansMono-Regular.ttf,visual fallback,not metric-compatible,Monospaced fallback; does not reproduce Consolas metrics.
+Trebuchet MS,5,Lato,Fonts/Extras/Lato-Regular.ttf,visual fallback,not metric-compatible,Humanist sans fallback. Open Metric Fonts Mangonel is the metric-matched alternative.
+System,5,Noto Sans,Fonts/General/NotoSans-Regular.ttf,visual fallback,not legacy-system compatible,Use Noto Sans for scalable UI text; actual old Windows System bitmap face is not replicated.
+Arial,5,Liberation Sans,Fonts/Metric/LiberationSans-Regular.ttf,metric substitute,metric-compatible family,Use corresponding style files.
+Verdana,4,DejaVu Sans,Fonts/General/DejaVuSans.ttf,visual fallback,not metric-compatible,"Wide, highly legible sans. Open Metric Fonts Glade is the metric-matched alternative."
+Lucida Sans Unicode,3,Noto Sans,Fonts/General/NotoSans-Regular.ttf,visual fallback,not metric-compatible,Unicode-capable general-purpose sans; confirm exact script coverage needed by game text.
+Book Antiqua,3,EB Garamond,Fonts/Display/EBGaramond12-Regular.ttf,visual fallback,not metric-compatible,Bookish old-style serif. Open Metric Fonts Vellum is the metric-matched option.
+Arial Narrow,3,Liberation Sans Narrow,Fonts/Metric/LiberationSansNarrow-Regular.ttf,metric-style substitute,verify exact metrics,Narrow sans fallback; test line wrapping against extracted Clickteam layouts.
+Trajan Pro 3,4,Cinzel,Fonts/Display/Cinzel-Regular.ttf,visual fallback,not metric-compatible,"Roman inscription-inspired capitals; good style analogue, not a licensed Trajan replacement."
+Castellar,2,Cinzel Decorative,Fonts/Display/CinzelDecorative-Regular.ttf,visual fallback,not metric-compatible,Decorative Roman-capital alternative.
+Edwardian Script ITC,1,Lobster Two,Fonts/Script/LobsterTwo-Italic.otf,weak visual fallback,not close,Much heavier and less formal than Edwardian Script; no convincing substitute bundled.
+Vladimir Script,1,Lobster Two,Fonts/Script/LobsterTwo-Italic.otf,weak visual fallback,not close,Only a script-style placeholder; compare screenshots before using.
+Tekton Pro Ext,1,Comic Neue,Fonts/Script/ComicNeue-Regular.otf,visual fallback,not metric-compatible,Handwritten/cartoon-like substitute; not the same technical lettering style.
+Wasco Sans,1,Noto Sans,Fonts/General/NotoSans-Regular.ttf,visual fallback,unknown source metrics,Conservative UI sans fallback.
+Tw Cen MT Condensed,1,PT Sans Narrow,Fonts/Extras/PTN57F.ttf,visual fallback,not metric-compatible,Condensed humanist sans. Open Metric Fonts Zenith Condensed is the metric-matched option.
+Quartz MS,1,DejaVu Sans Mono,Fonts/General/DejaVuSansMono.ttf,visual fallback,not exact bitmap match,Use only as fallback; Quartz-like digital appearance is not reproduced.
+MS Serif,1,Liberation Serif,Fonts/Metric/LiberationSerif-Regular.ttf,visual fallback,approximate,Classic serif fallback.
+Fixedsys,1,DejaVu Sans Mono,Fonts/General/DejaVuSansMono.ttf,visual fallback,not bitmap-compatible,Scalable monospace fallback; not the raster Fixedsys glyph design.
+Sitka Text,1,Noto Serif,Fonts/General/NotoSerif-Regular.ttf,visual fallback,not metric-compatible,Modern text serif fallback. Open Metric Fonts Baranof is the metric-matched option.
+Nirmala UI,1,Noto Sans,Fonts/General/NotoSans-Regular.ttf,visual fallback,not metric-compatible,Broad UI sans fallback; test complex-script shaping and coverage.
+OCR A Extended,9,Tsukurimashou OCR-A,not bundled; see Tools/Get-OptionalFonts.ps1,optional upstream font,different from a generic OCR-style substitute,Project page says free for commercial use; downloaded separately by helper.
+LCD Solid,9,not bundled,—,excluded,redistribution not cleared,The matching binary/source was not available with a sufficiently clear redistribution grant; do not bundle until its exact license is confirmed.
+OCR A Std,2,Tsukurimashou OCR-A,not bundled; see Tools/Get-OptionalFonts.ps1,optional upstream font,different from a generic OCR-style substitute,Same OCR-A family; download separately.
+Roboto,1,Roboto,Fonts/Extras/Roboto-Regular.ttf,original free family,exact family,Included as requested; Apache-2.0 license.
+5 Computers In Love,10,not bundled,—,excluded,redistribution not confirmed,"DaFont author note says free for personal/commercial use, but that alone does not establish permission to redistribute the font binary in this pack."
+Systemo Linotypeull,1,Noto Sans,Fonts/General/NotoSans-Regular.ttf,visual fallback,not metric-compatible,"The 29th face: FNAF World asks for a name the runtime cannot resolve (the author typed System + o Linotype + ull), so the game falls back to another face there."

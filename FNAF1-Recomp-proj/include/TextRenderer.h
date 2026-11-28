@@ -14,6 +14,7 @@
 #define FNAF_TEXTRENDERER_H
 
 #include "Types.h"
+#include "font_atlas.h"   // the mega atlas: the face blocks + the advances
 
 #if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
 #include <xtl.h>
@@ -48,7 +49,17 @@ public:
     void DrawTextCentered(i32 y, const char* text, u32 color, i32 screenWidth = 1280);
     void DrawTextCenteredXY(i32 cx, i32 cy, const char* text, u32 color);
 
-    // Approximate width in pixels (monospace advance * chars)
+    // v2.137: the atlas is a MEGA atlas - one block of cells per face (the
+    // idea the Clickteam games use). Pick the face for the next draws;
+    // face 0 is the port's UI face. The names are in g_fontFaceNames[].
+    void SetFace(i32 face);
+    i32  GetFace() const { return m_face; }
+    static i32 FaceCount() { return FONT_ATLAS_FACES; }
+    static const char* FaceName(i32 face) {
+        return (face >= 0 && face < FONT_ATLAS_FACES) ? g_fontFaceNames[face] : "?";
+    }
+
+    // Approximate width in pixels (the face's advance * chars)
     i32 MeasureText(const char* text) const;
 
     bool IsInitialized() const { return m_initialized; }
@@ -58,6 +69,7 @@ private:
     void*      m_fontTexture;   // IDirect3DTexture9* from the atlas PNG
     SpriteBatch* m_batch;
     float      m_scale;         // requested height / native cell height
+    i32        m_face;           // the current face block
     bool       m_initialized;
     char       m_fmtBuf[512];
 };
