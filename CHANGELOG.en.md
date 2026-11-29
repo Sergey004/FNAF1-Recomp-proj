@@ -3,6 +3,24 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.146 — the 8-bit games get their CRT overlay
+
+- **The scanline strips are drawn as the dump has them.** The old build
+  stretched one strip over the whole screen (a guess). The real objects:
+  in SAVETHEM "scanline" (645) and "scanline 2" (647) sit at the
+  top-right and "scanline 3" (649) jumps between the 19 blip spots; in
+  the minigames "scanline" (649) jumps between the 9 blip lines every
+  6 s and "scanline 2" (691) every 10 s. The ink coefficients re-roll on
+  the frames' own timers (8bit: every 5 s — 200+Random(100) and
+  225+Random(25); the minigames: every 10 s — 200+Random(70)), so the
+  bands breathe the way the original's do.
+- Verified in the harness: the 8-bit and TAKE CAKE shots show the bands
+  in place (the 8-bit's at the top-right, the minigame's across the
+  screen at a blip line).
+- Still open (labeled): the barrier/exit trigger objects (imgs
+  641-644) — the movement bounds stay the walkable-rect clamp; the
+  dump-exact positions are in docs/FNAF2_LAYERS.md.
+
 ## v2.144 — FNAF 2 polish: the cam-glitch wave and the exact kill windows
 
 - **The Puppet cam flash is wired** (the office groups 609 + 365-371,

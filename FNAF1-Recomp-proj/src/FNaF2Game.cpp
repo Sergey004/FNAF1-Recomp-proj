@@ -1757,6 +1757,50 @@ void FNaF2Game::StartMinigame(i32 which) {
     m_scratchT = 0.0f;
 }
 
+void FNaF2Game::MgCrt(f32 dt) {
+    // v2.146: the dump's CRT overlay timers (the scanline strips that sit
+    // on the frame's top layer and jump between the "blip line"/"blip spot"
+    // markers, their ink re-rolled on the frame's own timers):
+    //   frame 19 (SAVETHEM): G37 re-rolls every 5 s — "scanline" 200 +
+    //     Random(100), "scanline 2/3" 225 + Random(25); G36 jumps
+    //     "scanline 3" to one of the 19 blip spots every 10 s
+    //     (y = 39 + 42*k).
+    //   frames 23-25: G22 re-rolls every 10 s (200 + Random(70)); G24
+    //     jumps "scanline" every 6 s and G23 "scanline 2" every 10 s to
+    //     one of the 9 blip lines (y = 42 + 82*k).
+    const bool save = (m_mg.game == 1);
+    const f32 inkEvery = save ? 5.0f : 10.0f;
+    m_mg.crtT += dt;
+    while (m_mg.crtT >= inkEvery) {
+        m_mg.crtT -= inkEvery;
+        if (save) {
+            m_mg.crtInkA = 200 + (u32)(rand() % 101);   // G37
+            m_mg.crtInkB = 225 + (u32)(rand() % 26);    // G37
+        } else {
+            m_mg.crtInkA = 200 + (u32)(rand() % 71);    // G22
+            m_mg.crtInkB = 225 + (u32)(rand() % 71);    // G22 (Active 2)
+        }
+    }
+    if (save) {
+        m_mg.crtJumpT += dt;
+        while (m_mg.crtJumpT >= 10.0f) {   // G36
+            m_mg.crtJumpT -= 10.0f;
+            m_mg.crtLineA = rand() % 19;
+        }
+    } else {
+        m_mg.crtJumpT += dt;
+        while (m_mg.crtJumpT >= 6.0f) {    // G24
+            m_mg.crtJumpT -= 6.0f;
+            m_mg.crtLineA = rand() % 9;
+        }
+        m_mg.crtJumpT2 += dt;
+        while (m_mg.crtJumpT2 >= 10.0f) {  // G23
+            m_mg.crtJumpT2 -= 10.0f;
+            m_mg.crtLineB = rand() % 9;
+        }
+    }
+}
+
 void FNaF2Game::MgAttack(i32 animValue) {
     // the scripted attack (frames 23/24/25): the attack animation + Xscream2,
     // then -> the load frame. The frame lists ride the "attack animation"
@@ -1868,6 +1912,7 @@ void FNaF2Game::TickEightBit(f32 dt, const FNaF2Inputs& in) {
     }
     m_cardT += dt;
     m_mg.t += dt;
+    MgCrt(dt);                 // v2.146: the dump's CRT overlay timers
 
     // the SAVETHEM letter voice (groups 1-10: one letter every 3 s, loop)
     m_mg.letterT += dt;
@@ -1983,6 +2028,7 @@ void FNaF2Game::TickMg1(f32 dt, const FNaF2Inputs& in) {
     }
     m_cardT += dt;
     m_mg.t += dt;
+    MgCrt(dt);                 // v2.146: the dump's CRT overlay timers
 
     // the letter voice: "SAVE HIM" (groups 30-40)
     m_mg.letterT += dt;
@@ -2067,6 +2113,7 @@ void FNaF2Game::TickMg2(f32 dt, const FNaF2Inputs& in) {
         m_mg.letters = 0; m_mg.letterT = 0.0f;
     }
     m_cardT += dt;
+    MgCrt(dt);                 // v2.146: the dump's CRT overlay timers
 
     // the letter voice: "HELP THEM" (H,E,L,P,T,H,E,M — L/P reuse E2/I2 slots
     // in the pak; the dump's #59/#61 are the two extra letter samples)
@@ -2142,6 +2189,7 @@ void FNaF2Game::TickMg3(f32 dt, const FNaF2Inputs& in) {
         Sfx("snd_staticend2", true, 2, 20);
     }
     m_cardT += dt;
+    MgCrt(dt);                 // v2.146: the dump's CRT overlay timers
 
     // movement only in phase 1 (the dump's extra phase gate on groups 4-7);
     // the speed rot on the right page during the second visit (groups 59/60)

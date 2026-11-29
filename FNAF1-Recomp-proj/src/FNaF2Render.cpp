@@ -1040,6 +1040,19 @@ void FNaF2Render::RenderEightBit(const FNaF2Game& game) {
     // the WASD hint rides above the player for the first 5 s (group 104)
     if (mg.t < 5.0f) Draw(646, (f32)mg.px - 40.0f, (f32)mg.py - 130.0f, 84.0f, 30.0f, 0xFFFFFFFF);
 
+    // v2.146: the dump's CRT overlay — the frame's top layer: two strips
+    // pinned to the top-right and one that jumps between the blip spots
+    // (the "scanline"/"scanline 2"/"scanline 3" objects, imgs 645/647/649;
+    // the inks and the jump times come from the frame's own events).
+    {
+        const u32 ia = mg.crtInkA > 255 ? 255 : mg.crtInkA;
+        const u32 ib = mg.crtInkB > 255 ? 255 : mg.crtInkB;
+        Draw(645, 478.0f, -46.0f, 1104.0f, 32.0f, (ia << 24) | 0x00FFFFFFu);
+        Draw(647, 500.0f, -48.0f, 1104.0f, 78.0f, (ib << 24) | 0x00FFFFFFu);
+        Draw(649, -38.0f, 39.0f + 42.0f * (f32)mg.crtLineA, 1104.0f, 32.0f,
+             (ib << 24) | 0x00FFFFFFu);
+    }
+
     DrawBars();          // v2.104: the 4:3 pillarbox bars
 }
 
@@ -1156,15 +1169,19 @@ void FNaF2Render::RenderMinigame(const FNaF2Game& game) {
             Draw(361, 0.0f, 0.0f, 1024.0f, 768.0f, 0xFFFFFFFF);
         }
     }
-    // the CRT scanline flicker (the dump's scanline groups: every 500 ms the
-    // alpha coefficient := 200+Random(100) -> alpha 0.02..0.22)
+    // v2.146: the dump's CRT overlay — the scanline strips on the frame's
+    // top layer (the OLD build drew one stretched over the whole screen,
+    // a guess). The real objects: "scanline" (649) jumps every 6 s to one
+    // of the 9 blip lines, "scanline 2" (691) every 10 s, and the inks
+    // re-roll every 10 s (the frame's groups 22-24: 200+Random(70) and
+    // 225+Random(70)).
     {
-        u32 h = (u32)(int)(mg.t / 0.5f) * 2654435761u + 21u;
-        h ^= h >> 13;  h *= 3266489917u;  h ^= h >> 16;
-        const u32 coeff = 200u + h % 100u;
-        const u32 a = 255u - coeff;
-        if (a > 0u)
-            Draw(649, 0.0f, 0.0f, 1024.0f, 768.0f, (a << 24) | 0x00FFFFFFu);
+        const u32 ia = mg.crtInkA > 255 ? 255 : mg.crtInkA;
+        const u32 ib = mg.crtInkB > 255 ? 255 : mg.crtInkB;
+        Draw(649, -32.0f, 42.0f + 82.0f * (f32)mg.crtLineA, 1104.0f, 32.0f,
+             (ia << 24) | 0x00FFFFFFu);
+        Draw(691, -32.0f, 42.0f + 82.0f * (f32)mg.crtLineB, 1104.0f, 78.0f,
+             (ib << 24) | 0x00FFFFFFu);
     }
 
     DrawBars();          // v2.104: the 4:3 pillarbox bars

@@ -93,6 +93,18 @@ struct FNaF2MgState {
     bool gfOn;  f32 gfT;  f32 gfX, gfY;
     bool youCantOn;  f32 youCantX, youCantY;
 
+    // ---- v2.146: the dump's CRT overlay (the scanline strips) ----
+    // The strips sit on the frame's TOP layer and jump between the "blip
+    // line"/"blip spot" markers; their ink is re-rolled on the frame's
+    // timers (8bit: every 5 s; the minigames: every 10 s).
+    f32 crtT;        // the ink re-roll timer
+    f32 crtJumpT;    // the strip-jump timer (A)
+    f32 crtJumpT2;   // the strip-jump timer (B)
+    i32 crtLineA;    // the blip line index for the strip A
+    i32 crtLineB;    // ... and for the strip B
+    u32 crtInkA;     // the ink coefficients (0..255)
+    u32 crtInkB;
+
     // ---- TAKE CAKE (frame 23) ----
     i32 kidSad[6];
     f32 kidT;
@@ -125,6 +137,9 @@ struct FNaF2MgState {
         manOn = false; manT = 0.0f; manX = 0.0f; manY = 0.0f;
         gfOn = false; gfT = 0.0f; gfX = 0.0f; gfY = 0.0f;
         youCantOn = false; youCantX = 0.0f; youCantY = 0.0f;
+        crtT = 0.0f; crtJumpT = 0.0f; crtJumpT2 = 0.0f;
+        crtLineA = 0; crtLineB = 0;
+        crtInkA = 220; crtInkB = 235;
         for (i32 i = 0; i < 6; ++i) kidSad[i] = 0;
         kidT = 0.0f; murder = false;
         carStage = 0; carT = 0.0f; carX = 0.0f; manStageT = 0.0f;
@@ -204,6 +219,8 @@ public:
     void DebugPlaceChar(i32 ch, i32 room) {
         if (ch >= 0 && ch < C_COUNT) m_chars[ch].room = room;
     }
+    // v2.146: the harness hook — jump straight into a minigame
+    void DebugStartMinigame(i32 which) { StartMinigame(which); }
 
     // v2.76: the CFT screen change. A screen change plays the CURRENT
     // screen's fade-out (the dump's per-frame STDT/FADE) and only then
@@ -353,6 +370,7 @@ private:
     void TickMg3(f32 dt, const FNaF2Inputs& in);
     void MgStep(const FNaF2Inputs& in, i32 stepPx);   // the shared grid-step
     void MgAttack(i32 animValue);                     // the scripted attack -> load
+    void MgCrt(f32 dt);                              // v2.146: the CRT overlay timers
     bool HubObstacleAt(f32 x, f32 y) const;
     void HubDressRoom();                              // re-dress on room change
 

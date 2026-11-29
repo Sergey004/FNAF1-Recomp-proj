@@ -344,8 +344,15 @@ port does not draw yet (labeled — the CRT/overlay pass):
 * **minigame 3** (2048x768, GIVE LIFE wide): L1 (69) the world, L2 (8)
   the engine, **L3 (1) attack animation** — the kill anim lives here.
 
-The port's 8-bit games are grid recreations (FNaF2MgState) and do not
-draw the dump's **scanlines / blip lines / barrier-trigger objects**
-(imgs 641-649) — the movement bounds are the walkable-rect clamp
-(labeled). The barrier objects' positions above are the dump-exact
-bounds if that pass ever happens.
+The port's 8-bit games are grid recreations (FNaF2MgState). The **CRT
+overlay is now drawn** (v2.146): the scanline strips at their dump
+positions with the frame's own ink rolls and jump timers (8bit: the inks
+every 5 s — 200+Random(100) / 225+Random(25) — and "scanline 3" jumps to
+a blip spot every 10 s; the minigames: the inks every 10 s —
+200+Random(70) — "scanline" every 6 s and "scanline 2" every 10 s to one
+of the 9 blip lines). The old build drew one strip stretched over the
+whole screen — a guess.
+
+Still not drawn: the **barrier/exit trigger objects** (imgs 641-644) —
+the movement bounds are the walkable-rect clamp (labeled); the dump-exact
+barrier positions above are what a later pass would use.
