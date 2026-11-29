@@ -156,3 +156,196 @@ FALSE gates each behind its save flag, the fan is the only always-on
 one), matching the dump's L1 < L2 order. The monitor (`RenderMonitor`)
 draws layer 4's feed/map/labels, then layer 5's screen-fixed UI, and
 the mask/flash overlays last — matching the dump's L4 < L5 < L6 order.
+
+
+## The camera feeds — every cam, every cell (Active 16, v2.145)
+
+The feeds are **baked into Active 16's animation cells**: one anim per
+room per presence state (the animatronics are IN the room renders — no
+separate sprites, except Mangle). The dispatch groups read `viewing`,
+`lit?` (1 = normal, 0 = the blackout/battery-dead look) and the
+character-at-spot conditions, and set the cell (the office groups
+G44-G139). The cam NAMES come from the dump's own name plates (Active
+14, imgs 46..61 — photo-verified; the numbering differs from the wiki):
+
+| viewing | plate | who lives there (the group conditions) |
+|---|---|---|
+| 1 | Party Room 1 | Toy Chica |
+| 2 | Party Room 2 | Withered Bonnie |
+| 3 | Party Room 3 | the pass-through room |
+| 4 | Party Room 4 | the pass-through room |
+| 5 | Left Air Vent | BB (the crawl), Toy Chica |
+| 6 | Right Air Vent | Toy Bonnie, Withered Chica, Mangle |
+| 7 | Main Hall | Toy Chica, Withered Bonnie/Freddy |
+| 8 | Parts/Service | the withered four |
+| 9 | Show Stage | the toys |
+| 10 | Game Area | Toy Freddy, BB |
+| 11 | Prize Corner | the music box / the Puppet stages |
+| 12 | Kid's Cove | Mangle (her start) |
+
+**CAM 1 — Party Room 1** (the dark cell first, then the lit states):
+
+- dark G100 anim 27 = img 174 — (nobody / base)
+- lit  G101 anim 28 = img 189 — new chica NOT cam 01
+- lit  G102 anim 51 = img 443 — new chica AT cam 01; old bonnie NOT cam 01
+- lit  G103 anim 59 = img 197 — old bonnie AT cam 01
+
+**CAM 2 — Party Room 2** (the dark cell first, then the lit states):
+
+- dark G118 anim 33 = img 80 — old chica NOT cam 2
+- dark G119 anim 65 = img 203 — old chica AT cam 2
+- lit  G120 anim 34 = img 84 — new bonnie NOT cam 2; old chica NOT cam 2
+- lit  G121 anim 44 = img 181 — new bonnie AT cam 2; old chica NOT cam 2
+- lit  G122 anim 66 = img 204 — old chica AT cam 2
+
+**CAM 3 — Party Room 3** (the dark cell first, then the lit states):
+
+- dark G105 anim 29 = img 82 — old freddy NOT cam 3
+- dark G106 anim 71 = img 209 — old freddy AT cam 3
+- lit  G107 anim 30 = img 83 — new bonnie NOT cam 3; old freddy NOT cam 3
+- lit  G108 anim 43 = img 85 — new bonnie AT cam 3; old freddy NOT cam 3
+- lit  G109 anim 72 = img 213 — old freddy AT cam 3
+
+**CAM 4 — Party Room 4** (the dark cell first, then the lit states):
+
+- dark G110 anim 31 = img 43 — (nobody / base)
+- lit  G111 anim 32 = img 45 — old chica NOT cam 4; paper pals AT cam 4
+- lit  G112 anim 88 = img 333 — old chica NOT cam 4; paper pals NOT cam 4; new bonnie NOT cam 4
+- lit  G113 anim 67 = img 205 — old chica AT cam 4
+- lit  G114 anim 92 = img 148 — new chica AT cam 4; new bonnie NOT cam 4
+- lit  G115 anim 91 = img 130 — new bonnie AT cam 4
+- dark G116 anim 90 = img 129 — new bonnie AT cam 4
+
+**CAM 5 — Left Air Vent** (the dark cell first, then the lit states):
+
+- dark G56 anim 13 = img 38 — (nobody / base)
+- lit  G57 anim 14 = img 39 — new chica NOT cam 5; old bonnie NOT cam 5; random image!=3
+- lit  G58 anim 96 = img 523 — new chica NOT cam 5; old bonnie NOT cam 5; random image==3
+- lit  G59 anim 52 = img 444 — new chica AT cam 5; old bonnie NOT cam 5
+- lit  G60 anim 60 = img 198 — old bonnie AT cam 5
+- lit  G61 anim 100 = img 381 — balloon boy AT cam 5
+
+**CAM 6 — Right Air Vent** (the dark cell first, then the lit states):
+
+- dark G64 anim 15 = img 32 — (nobody / base)
+- lit  G65 anim 16 = img 33 — new bonnie NOT cam 6
+- lit  G66 anim 45 = img 182 — new bonnie AT cam 6; old chica NOT cam 6
+- lit  G67 anim 68 = img 206 — old chica AT cam 6
+- lit  G68 anim 81 = img 222 — new foxy AT cam 6
+
+**CAM 7 — Main Hall** (the dark cell first, then the lit states):
+
+- dark G80 anim 21 = img 51 — new chica NOT cam 7
+- dark G81 anim 48 = img 440 — new chica AT cam 7; old bonnie NOT cam 7
+- dark G82 anim 21 = img 51 — new chica AT cam 7; old bonnie AT cam 7
+- lit  G83 anim 22 = img 58 — new chica NOT cam 7
+- lit  G84 anim 49 = img 442 — new chica AT cam 7; old bonnie NOT cam 7
+- lit  G85 anim 57 = img 194 — old bonnie AT cam 7
+- lit  G86 anim 70 = img 212 — old freddy AT cam 7; new chica NOT cam 7
+
+**CAM 8 — Parts/Service** (the dark cell first, then the lit states):
+
+- dark G87 anim 23 = img 37 — (nobody / base)
+- lit  G88 anim 24 = img 18 — old bonnie AT cam 8
+- lit  G89 anim 62 = img 200 — old bonnie NOT cam 8; old chica AT cam 8
+- lit  G90 anim 63 = img 201 — old bonnie NOT cam 8; old chica NOT cam 8; old freddy AT cam 8
+- lit  G91 anim 75 = img 208 — old freddy NOT cam 8; old foxy AT cam 8
+- lit  G92 anim 64 = img 202 — old freddy NOT cam 8; old foxy NOT cam 8; random image>100
+- lit  G93 anim 94 = img 269 — old freddy NOT cam 8; old foxy NOT cam 8; random image<=100
+
+**CAM 9 — Show Stage** (the dark cell first, then the lit states):
+
+- dark G44 anim 46 = img 117 — new bonnie AT cam 9; new chica AT cam 9
+- dark G45 anim 39 = img 176 — new bonnie NOT cam 9; new chica AT cam 9
+- dark G46 anim 41 = img 178 — new bonnie NOT cam 9; new chica NOT cam 9; new freddy AT cam 9
+- dark G47 anim 89 = img 498 — new bonnie NOT cam 9; new chica NOT cam 9; new freddy NOT cam 9
+- lit  G48 anim 12 = img 118 — new bonnie AT cam 9; new chica AT cam 9
+- lit  G49 anim 40 = img 177 — new bonnie NOT cam 9; new chica AT cam 9
+- lit  G50 anim 42 = img 179 — new bonnie NOT cam 9; new chica NOT cam 9; new freddy AT cam 9
+- lit  G51 anim 89 = img 498 — new bonnie NOT cam 9; new chica NOT cam 9; new freddy NOT cam 9
+
+**CAM 10 — Game Area** (the dark cell first, then the lit states):
+
+- dark G71 anim 17 = img 41 — balloon boy AT cam 10
+- dark G72 anim 85 = img 322 — balloon boy NOT cam 10
+- lit  G73 anim 18 = img 50 — new freddy NOT cam 10; balloon boy AT cam 10
+- lit  G74 anim 87 = img 325 — new freddy NOT cam 10; balloon boy NOT cam 10
+- lit  G75 anim 54 = img 510 — new freddy AT cam 10; balloon boy AT cam 10
+- lit  G76 anim 86 = img 513 — new freddy AT cam 10; balloon boy NOT cam 10
+
+**CAM 11 — Prize Corner** (the dark cell first, then the lit states):
+
+- dark G94 anim 25 = img 76 — (nobody / base)
+- lit  G95 anim 26 = img 40 — (nobody / base)
+- lit  G96 anim 77 = img 69 — (nobody / base)
+- lit  G97 anim 78 = img 71 — (nobody / base)
+- lit  G98 anim 79 = img 72 — random image>100
+- lit  G99 anim 95 = img 378 — random image<=100
+
+**CAM 12 — Kid's Cove** (the dark cell first, then the lit states):
+
+- dark G77 anim 19 = img 77 — (nobody / base)
+- lit  G78 anim 20 = img 81 — new foxy AT cam 12
+- lit  G79 anim 80 = img 75 — new foxy NOT cam 12
+
+**The feed overlays** (drawn over the Active 16 cell):
+
+- **Active 20** — Mangle's own sprite cells: cam 11 -> img 218,
+  cam 10 -> 217, cam 01/07 -> 78, cam 2 -> 219 (groups 373-377;
+  group 372 hides it while viewing == 0).
+- **Active 2** (710,545) — the small noise patch, shown while
+  viewing > 0.
+- **Active 14** — the "CAM 0x" name plates (imgs 46..61), picked by
+  the viewing counter (groups 17..28).
+- **Active 15** — the bezel (img 44).
+- **static anims 12-15** — the Puppet flash (v2.143).
+
+**The feed overlays** (drawn over the Active 16 cell):
+
+- **Active 20** — Mangle's own sprite cells: cam 11 -> img 218, cam 10 ->
+  217, cam 01/07 -> 78, cam 2 -> 219 (groups 373-377; group 372 hides it
+  while viewing == 0).
+- **Active 2** (710,545) — the small noise patch, shown while viewing > 0.
+- **Active 14** — the "CAM 0x" name plates (imgs 46..61), picked by the
+  viewing counter (the groups 17..28).
+- **Active 15** — the bezel (img 44).
+- **static anims 12-15** — the Puppet flash (v2.143).
+
+## The minigames — the layers and what the port skips
+
+The 8-bit frames carry their own layer stacks, and they include art the
+port does not draw yet (labeled — the CRT/overlay pass):
+
+* **8bit** (SAVETHEM, 1024x768):
+  - L1 (33): the CRT set — **scanline** (478,-46, img 645) /
+    **scanline 2** (500,-48, img 647) / **scanline 3** (-49,-26,
+    img 649), 19 **blip spot** rows (-38, y=39..795, img 648), the
+    **blood** decals (380), plus the one-shot props (checker 662/663,
+    gift 664, man 671, "you cant" 673, the phantoms 675).
+  - L2 (46): the WORLD — the Backdrop 2/3 tiles (the room walls), the
+    party tables (652), the stage (660), the dead bonnie/chica
+    (657/656), the hit box (638), **the movement barriers**: down (308,
+    684) / up (308,-8) / left (4,213) / right (927,213) imgs 641/642 and
+    the **leave top/bottom/left/right** screen-exit triggers (643/644),
+    the move markers (653/654), gf (669/670), "he was here" (665/666),
+    controls (646), freddy maker, spawn; the parked **letters / pupp /
+    puppet kill** (-110..-136) — the Puppet's 8-bit cameo, off-screen.
+  - L3 (5): **Active 2** (0,0) — the 2-frame counter roll (650/651),
+    Backdrop, horizontal/vertical/new frame — the CRT frame markers.
+* **minigame 1** (GIVE GIFTS, GIVE LIFE): L1 (39) = the world (the kids
+  with their 3-state anims, the bear 409/406, the man, the car 715, the
+  Backdrop tiles, the **feel top/bottom/left/right** wall feelers
+  (383/399 at 430..594, 336..472), 9 **blip line** rows (img 648), the
+  scanlines x5, the controls); L2 (7) = Active 2 + Backdrop + String +
+  **add to timer / ready to move / timer / attack animation** — the
+  engine counters.
+* **minigame 2** (TAKE CAKE): the same split — L1 (47) the world (the
+  heads: freddy/bonnie/chica, child 5, help), L2 (8) the engine.
+* **minigame 3** (2048x768, GIVE LIFE wide): L1 (69) the world, L2 (8)
+  the engine, **L3 (1) attack animation** — the kill anim lives here.
+
+The port's 8-bit games are grid recreations (FNaF2MgState) and do not
+draw the dump's **scanlines / blip lines / barrier-trigger objects**
+(imgs 641-649) — the movement bounds are the walkable-rect clamp
+(labeled). The barrier objects' positions above are the dump-exact
+bounds if that pass ever happens.
