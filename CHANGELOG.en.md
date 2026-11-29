@@ -3,6 +3,21 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.141 — the unused title stubs are gone
+
+- The title menu's stub screens — the night select (the NIGHT 1..7 grid)
+  and the two "[ZAGLUSHKA]" placeholders (Extras / Options) — are
+  removed. They were never used: the cursor used to walk onto invisible
+  rows and A on the hidden "Exit" row quit the game without warning.
+- The menu is the original's art only: NEW GAME / CONTINUE (the 6th
+  night and Custom night rows stay as the art shows them). Night 7 — the
+  custom night setup — is still reached through CONTINUE after night 6,
+  like the original's flow intends. The hidden dev entry stays
+  (Start+B opens it too); the menu's own stub Render() is deleted and
+  main.cpp no longer calls it.
+- The ">>" cursor mapping uses the named options now (the dead
+  6th-night / Custom-night branches are gone).
+
 ## v2.140 — camera 4B: Freddy stood in an empty corner
 
 - **The bug:** an EMPTY CAM 4B (E. Hall Corner) showed Freddy. The feed

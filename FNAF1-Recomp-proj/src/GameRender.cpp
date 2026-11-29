@@ -863,12 +863,13 @@ void GameRender::RenderTitle(const MenuSystem& menu, bool hasSave, i32 stars) {
         DrawStripText(STRIP_XSMALL, 263.0f - nw, 518.0f, nb, 0xFFFFFFFF, 1.0f);
     }
 
-    // ">>" cursor beside the active row
+    // ">>" cursor beside the active row. v2.141: the menu has three rows
+    // now (New Game / Continue / the hidden dev entry) — the 6th-night and
+    // Custom-night art rows stay decorative, the night flow goes through
+    // New Game / Continue.
     f32 ay = 420.0f;
-    if (sel == 1 && hasSave) ay = 492.0f;
-    else if (sel == 1) ay = 420.0f;
-    else if (sel == 2 && menu.GetUnlockedNight() >= 6) ay = 571.0f;
-    else if (sel >= 3 && menu.GetUnlockedNight() >= 7) ay = 639.0f;
+    if (sel == MENU_OPT_CONTINUE && hasSave) ay = 492.0f;
+    else if (sel == MENU_OPT_CONTINUE) ay = 420.0f;
     const bool blink = ((int)(m_time * 2.0f)) % 2 == 0;
     if (blink && sel != MENU_OPT_DEV) DrawInstance(IMG_MENU_ARROW, 132.0f, ay, 0xFFFFFFFF, false);
 }

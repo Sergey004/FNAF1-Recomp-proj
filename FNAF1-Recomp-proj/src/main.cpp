@@ -2069,7 +2069,8 @@ int main(int argc, char* argv[]){
                     g_render.RenderAchievements(g_ach);
                 } else {
                     g_render.RenderTitle(menu, menu.HasSave(), Progress::StarCount(g_prog));   // v2.7.13
-                    if(menu.GetScreen()!=MENU_MAIN) menu.Render(&g_text, SCREEN_W, SCREEN_H);
+                    // v2.141: the stub screens are gone — the title IS the
+                    // original's art (the menu's own Render() is removed)
                 }
                 DrawFadeOverlay();
                 FrameEnd();
@@ -2113,7 +2114,6 @@ int main(int argc, char* argv[]){
                                                                       : GAME_STATE_NIGHT_START);
                 }
                 else if(act==MENU_ACTION_OPEN_DEV){ g_devMode = true; }   // v2.17: hidden title entry
-                else if(act==MENU_ACTION_EXIT) break;
             }
             Sleep(16); tickCount++; continue;
         } else {

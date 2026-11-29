@@ -1,6 +1,10 @@
 /**
  * Five Nights at Freddy's 1 — Recompilation
- * MenuSystem.h: Main menu with navigation and placeholder screens
+ * MenuSystem.h: the title menu (the original's own art)
+ *
+ * v2.141: the stub screens (the night select and the two "[ZAGLUSHKA]"
+ * placeholders) are GONE — they were never used. The title is the
+ * original's art only; the hidden dev entry stays (Start+B opens it too).
  *
  * Xbox 360: XInput + D3D9 TextRenderer
  * PC: GetAsyncKeyState + printf fallback
@@ -19,20 +23,13 @@ class TextRenderer;
 //  Menu screens
 // ============================================================
 enum MenuScreen {
-    MENU_MAIN = 0,
-    MENU_NIGHT_SELECT,
-    MENU_EXTRAS,
-    MENU_OPTIONS
+    MENU_MAIN = 0
 };
 
 enum MainMenuOption {
     MENU_OPT_NEW_GAME = 0,
     MENU_OPT_CONTINUE,
-    MENU_OPT_NIGHT_SELECT,
-    MENU_OPT_EXTRAS,
-    MENU_OPT_OPTIONS,
-    MENU_OPT_EXIT,
-    MENU_OPT_DEV,        // v2.17: hidden debug/dev entry (no text on screen)
+    MENU_OPT_DEV,        // hidden debug/dev entry (Start+B opens it too)
     MENU_OPT_COUNT
 };
 
@@ -53,8 +50,7 @@ struct MenuInput {
 enum MenuAction {
     MENU_ACTION_NONE = 0,
     MENU_ACTION_START_NIGHT, // start selected night
-    MENU_ACTION_OPEN_DEV,    // v2.17: hidden debug/dev menu entry
-    MENU_ACTION_EXIT
+    MENU_ACTION_OPEN_DEV     // hidden debug/dev menu entry
 };
 
 // ============================================================
@@ -69,9 +65,6 @@ public:
 
     // Feed input each tick (should be edge-triggered, caller handles debounce)
     MenuAction Update(const MenuInput& input);
-
-    // Render current screen via TextRenderer (Xbox) or printf (PC)
-    void Render(TextRenderer* renderer, i32 screenW, i32 screenH) const;
 
     // Queries
     i32 GetSelectedNight() const { return m_selectedNight; }
@@ -89,16 +82,14 @@ public:
 private:
     MenuScreen m_screen;
     i32 m_mainSelection;      // 0 .. MENU_OPT_COUNT-1
-    i32 m_nightSelection;     // 1 .. 7
     i32 m_selectedNight;      // night to start when ACTION_START_NIGHT
     i32 m_unlockedNight;      // max selectable night (1..7)
     i32 m_lastCompletedNight;
     bool m_hasSave;
-    bool m_lastStartWasNewGame;   // v2.7.13: last START_NIGHT was "New Game" 
+    bool m_lastStartWasNewGame;   // v2.7.13: last START_NIGHT was "New Game"
 
     // Helpers
     void MoveMainSelection(int dir);
-    void MoveNightSelection(int dir);
     const char* GetMainOptionLabel(int idx) const;
     bool IsMainOptionEnabled(int idx) const;
 };
