@@ -1156,8 +1156,9 @@ static int CamFeedFor(const Game& game, CameraId cam) {
     const Animatronic& freddy = ai.GetAnimatronic(ANIM_FREDDY);
     const bool b = (bonnie.currentRoom == (RoomId)cam);
     const bool c = (chica.currentRoom  == (RoomId)cam);
+    // v2.140: Freddy has his own feed frames in the east wing (487 in the
+    // hall, 486 in the corner) — his gate is no longer ignored
     const bool f = (freddy.currentRoom == (RoomId)cam);
-    (void)f;
 
     switch (cam) {
         case CAM_1A: {
@@ -1195,10 +1196,18 @@ static int CamFeedFor(const Game& game, CameraId cam) {
         case CAM_4A:
             // v2.99 art audit: img 221 = the EAST HALL with CHICA standing
             // at the far end — the gate was on Bonnie, who never takes the
-            // east wing, so Chica's visit rendered the empty hall
+            // east wing, so Chica's visit rendered the empty hall.
+            // v2.140: Freddy passes through here on his way to the corner —
+            // the dump's own 4A-Freddy frame (487, the eyes under the lamp)
+            // replaces the empty hall for him too.
+            if (f) return CAMFEED_4A_FREDDY;
             if (c) return CAMFEED_4A_FIGURE;
             return CAMFEED_4A_EMPTY;
         case CAM_4B:
+            // v2.140 FIX (the 4B bug): the old "empty" handle 486 was
+            // FREDDY's stare frame — an empty corner showed Freddy. The
+            // real empty corner is 49; 486 is Freddy's own presence frame.
+            if (f) return CAMFEED_4B_FREDDY;
             if (c) return CAMFEED_4B_CHICA;
             return CAMFEED_4B_EMPTY;
         case CAM_5:

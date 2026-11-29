@@ -296,8 +296,23 @@ enum PakCamFeed {
     // v2.99 art audit: img 221 = the EAST HALL with Chica standing at the
     // far end (the 4A presence frame — Chica's wing, not Bonnie's)
     CAMFEED_4A_FIGURE  = 221,
-    CAMFEED_4B_EMPTY   = 486,
+    // v2.140 art audit: img 487 = the EAST HALL with FREDDY's silhouette
+    // (the glowing eyes far down the hall under the lamp) — the dump has
+    // its own 4A-Freddy frame; the old gate drew the empty hall instead.
+    // img 546 is the same hall empty (a static-flicker variant of 67) and
+    // img 554 is the rare "IT'S ME" wall variant.
+    CAMFEED_4A_FREDDY  = 487,
+    // v2.140 FIX (the 4B bug): the old "empty" handle 486 is FREDDY's own
+    // frame — his face fills the frame with the "Don't touch Freddy" rules
+    // poster behind, so an EMPTY 4B showed Freddy standing there. The real
+    // empty corner is img 49 (the checkered floor, the stars, the RULES
+    // FOR SAFETY poster and the crumpled paper balls — nobody in frame).
+    // img 486 keeps its rightful place as Freddy's 4B presence frame; the
+    // Chica set is 220 (stare) with 476 (its flicker variant) and 451
+    // (the beak-open stare).
+    CAMFEED_4B_EMPTY   = 49,
     CAMFEED_4B_CHICA   = 220,
+    CAMFEED_4B_FREDDY  = 486,
     CAMFEED_5_EMPTY    = 83,   // THE backstage: endo on table + heads shelf
     CAMFEED_5_BONNIE   = 555,
     CAMFEED_7_EMPTY    = 41,

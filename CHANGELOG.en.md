@@ -3,6 +3,25 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.140 — camera 4B: Freddy stood in an empty corner
+
+- **The bug:** an EMPTY CAM 4B (E. Hall Corner) showed Freddy. The feed
+  table's "empty" handle (486) is actually FREDDY's own frame — his face
+  fills the frame with the "Don't touch Freddy" rules poster behind him.
+- **The fix:** the real empty corner is **img 49** — the checkered floor,
+  the star garland, the RULES FOR SAFETY poster and the crumpled paper
+  balls, nobody in frame. img 486 keeps its rightful place as Freddy's
+  4B presence frame (`CAMFEED_4B_FREDDY`), gated on Freddy actually
+  being there; Chica's gate is unchanged (220).
+- **The east wing is complete now.** The dump also has its own
+  4A-Freddy frame — img 487 (Freddy's silhouette with the glowing eyes
+  far down the hall under the lamp) — which the old gate ignored, so
+  Freddy's pass through the East Hall rendered the empty hall. It is
+  wired now; Chica's 4A frame (221) is unchanged.
+- **Verified in the harness:** the FNAF1 driver renders CAM 4B in all
+  three presence states (empty / Chica / Freddy) and all three show the
+  right art; the full regression (all 8 games) still passes.
+
 ## v2.139 — the parts selector speaks LCD
 
 - The pre-launch selector ("which part of the game") now speaks the
