@@ -199,6 +199,12 @@ public:
     void StartNight(i32 night);
     void Tick(f32 dt, const FNaF2Inputs& in);
 
+    // v2.143: the harness hook — park a character at a room so the camera
+    // audit can arm its states deterministically
+    void DebugPlaceChar(i32 ch, i32 room) {
+        if (ch >= 0 && ch < C_COUNT) m_chars[ch].room = room;
+    }
+
     // v2.76: the CFT screen change. A screen change plays the CURRENT
     // screen's fade-out (the dump's per-frame STDT/FADE) and only then
     // loads the new screen, which fades in with its own transition. The
@@ -258,6 +264,12 @@ public:
     f32    GetMusicGauge()      const { return m_musicGauge; }      // 0..2000
     i32    GetPuppetStage()     const { return m_chars[C_PUPPET].alt18; }
     bool   IsPuppetWalking()    const { return m_puppetWalking; }
+    // v2.143: the Puppet cam flash (the dump's static anims 12-15, groups
+    // 609 + 365-371) — while the cams show Mangle's room, the Puppet's
+    // image blinks over the feed for ONE frame at a random ink
+    i32    GetGlitchImg()    const { return m_glitchImg; }    // 0 = none
+    f32    GetGlitchAlpha()  const { return m_glitchAlpha; }  // the ink roll
+    f32    GetNightElapsed() const { return m_nightT; }       // the 20 s face timer
     i32    GetToxic()           const { return m_toxic; }
     i32    GetBlackoutTimer()   const { return m_blackoutTimer; }
     i32    GetRandomImage()     const { return m_randomImage; }
@@ -379,6 +391,10 @@ private:
     f32    m_toxicAcc;
     i32    m_blackoutTimer;
     i32    m_randomImage;
+    i32    m_glitchImg;        // v2.143: the Puppet cam flash image (0 none)
+    f32    m_glitchAlpha;      // v2.143: that flash's ink roll
+    f32    m_nightT;           // v2.143: the night clock for the 20 s face
+    bool   m_soothedOk;        // v2.143: You Soothed — the gauge stayed > 50%
     f32    m_shadowT;          // Shadow Bonnie: -1 off, else 4 s to app end
     bool   m_freddyUnderTable; // old Freddy's office pose
     i32    m_mangleView;       // Active 20 value in office

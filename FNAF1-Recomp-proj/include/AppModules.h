@@ -77,11 +77,14 @@ public:
 
     virtual const char* Name()   const { return "FNAF2"; }
     virtual const char* Title() const { return "FIVE NIGHTS AT FREDDY'S 2"; }
-    // v2.134: the flow, the endings and the 8-bit chain are in; the
-    // Mangle office crawl is a visual stub and the add-on achievements
-    // still wait for their one-time .xlast job.
+    // v2.143: the flow, the endings, the 8-bit chain, the cam-glitch wave
+    // (the Puppet flash) and the exact kill windows are in. The dump has
+    // NO office sprite for Mangle (Active 20 is cam-only per group 372),
+    // so the old "office crawl stub" was a non-item. Still open: the
+    // add-on achievements' one-time .xlast job and the You Tried
+    // save-seeded tracker (the registry's open items).
     virtual Readiness GetReadiness() const {
-        Readiness r = { 9, 10, "Mangle visual + add-on task" };
+        Readiness r = { 9, 10, "add-on .xlast + You Tried seed" };
         return r;
     }
     virtual const char* PakName() const { return "fnaf2.pak"; }

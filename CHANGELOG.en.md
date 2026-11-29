@@ -3,6 +3,37 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.144 — FNAF 2 polish: the cam-glitch wave and the exact kill windows
+
+- **The Puppet cam flash is wired** (the office groups 609 + 365-371,
+  the port's last labeled cam deviation). While the monitor shows
+  Mangle's room (the dump's "new foxy"; cam 11 excluded), the "static"
+  object arms (alt[5] = 1) and each frame rolls the blink: groups
+  365/366/367 fire on Random(50) == 1 each and set their Puppet frame
+  (65 / 73 / 210), group 368 joins the FACE close-up (216) after the
+  20 s night timer. Group 370 subtracts alt[4] the very next tick —
+  the flash is a ONE-FRAME blink at a randomized ink — and group 369
+  restores the noise. Verified in the harness: the flash fires within
+  ~0.4 s and renders the Puppet face over the Party Room 2 feed.
+- **The kill windows are bank-exact** (the attack-animation bank +
+  the exit groups 450-458). The repeat-0 sequences (ids 1 old Freddy,
+  3 old Chica, 7 toy Freddy) play ONE pass and HOLD while the counter
+  reaches 40 ticks -> 0.667 s; the repeat-1 sequences (ids 2, 4, 5, 6,
+  8 Mangle, 9 Puppet, 12 Golden) loop back to their bank `backTo` cell
+  for a second pass and exit on the animation-finished condition.
+  The old build clamped everything to one pass (0.39-0.54 s).
+- **"You Soothed" (the Xbox One set id 17, slot 6) is wired**: the wind
+  level stays strictly above 50% for ALL of Night 4, the flag resets
+  the moment it touches <= 50%, checked continuously (fired with the
+  other night achievements at the 6 AM chain).
+- The stale labels are cleared: "You Failed" (slot 9) HAS been wired at
+  the DispatchAttack choke point since v2.91; the dump has NO office
+  sprite for Mangle (Active 20 is cam-only per group 372), so the old
+  "office crawl stub" was a non-item — the readiness note now points at
+  the real leftovers (the add-on .xlast job + the You Tried save seed).
+- The 8-game regression + the FNAF2 six-night sim still pass; the
+  harness gained the Puppet-flash and Foxy-run shots.
+
 ## v2.143 — the kills play once, not three times
 
 - **The bug:** Bonnie's and Chica's jumpscare animations replayed ~3x

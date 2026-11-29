@@ -221,6 +221,8 @@ void FNaF2Game::InitNightState() {
     m_toxic = 0; m_toxicAcc = 0.0f;
     m_blackoutTimer = 0;
     m_randomImage = 0;
+    m_glitchImg = 0; m_glitchAlpha = 0.0f; m_nightT = 0.0f;
+    m_soothedOk = true;   // v2.143: the You Soothed tracker (night 4 only)
     m_shadowT = -1.0f;
     m_freddyUnderTable = false;
     m_yellowBear = false;
@@ -826,6 +828,11 @@ void FNaF2Game::TickMusicBox(f32 dt, bool winding) {
     if (m_musicGauge > (f32)kMusicMax) m_musicGauge = (f32)kMusicMax;
     if (m_musicGauge < 0.0f) m_musicGauge = 0.0f;
 
+    // v2.143: "You Soothed" (the Xbox One set id 17, slot 6) — the wind
+    // level stays strictly above 50% for ALL of Night 4; the flag resets
+    // the moment it touches <= 50%, checked continuously
+    if (m_night == 4 && m_musicGauge <= 0.5f * (f32)kMusicMax) m_soothedOk = false;
+
     // Puppet emerge (g359-361): at gauge 0, per second Random(20)+1 <= AI
     CharState& pup = m_chars[C_PUPPET];
     if (m_musicGauge <= 0.0f && pup.alt18 < 3 && pup.room == R_CAM11) {
@@ -1136,24 +1143,26 @@ void FNaF2Game::TickOffice(f32 dt, const FNaF2Inputs& in) {
     // gameover edge; the real game shows the face after the scare).
     if (m_scareT >= 0.0f) {
         m_scareT += dt;
-        // v2.107: the dump's 'attack animation' sequences (the office
-        // groups g440-g449 set the sequence from the 'being attacked by'
-        // id): 12..21 are 12-16 cells at speed 40/50/60 -> 0.39-0.54 s.
-        // The port held the scare for 0.75 s; use the dump's per-attacker
-        // duration instead.
+        // v2.143: the dump's per-attacker kill window (the office groups
+        // g450-458 + the attack-animation bank). The sequences with
+        // repeat 0 (ids 1/3/7) play ONE pass and HOLD while alt[0] counts
+        // to 40 ticks -> the jump at 0.667 s. The repeat-1 sequences (the
+        // rest) loop back to their bank `backTo` cell for a second pass
+        // and the jump fires on the animation-finished condition — the
+        // window = two passes. (The old build clamped to one pass.)
         static const f32 kScareDur[13] = {
             0.5f,
-            13.0f / 30.0f,   // id 1  -> seq 12 (13 cells @ 50)
-            16.0f / 30.0f,   // id 2  -> seq 13 (16 @ 50)
-            12.0f / 24.0f,   // id 3  -> seq 14 (12 @ 40)
-            14.0f / 36.0f,   // id 4  -> seq 15 (14 @ 60)
-            13.0f / 30.0f,   // id 5  -> seq 16 (13 @ 50)
-            13.0f / 24.0f,   // id 6  -> seq 17 (13 @ 40)
-            12.0f / 24.0f,   // id 7  -> seq 18 (12 @ 40)
-            16.0f / 30.0f,   // id 8  -> seq 19 (16 @ 50)
-            15.0f / 30.0f,   // id 9  -> seq 20 (15 @ 50)
+            40.0f / 60.0f,                   // id 1  -> seq 12 (r0, hold 40)
+            (16.0f + 9.0f) / 30.0f,          // id 2  -> seq 13 (r1, backTo 7)
+            40.0f / 60.0f,                   // id 3  -> seq 14 (r0, hold 40)
+            (14.0f + 14.0f) / 36.0f,         // id 4  -> seq 15 (r1, backTo 0)
+            (13.0f + 6.0f) / 30.0f,          // id 5  -> seq 16 (r1, backTo 7)
+            (13.0f + 6.0f) / 24.0f,          // id 6  -> seq 17 (r1, backTo 7)
+            40.0f / 60.0f,                   // id 7  -> seq 18 (r0, hold 40)
+            (16.0f + 10.0f) / 30.0f,         // id 8  -> seq 19 (r1, backTo 6)
+            (15.0f + 2.0f) / 30.0f,          // id 9  -> seq 20 (r1, backTo 13)
             0.5f, 0.5f,
-            13.0f / 24.0f    // id 12 -> seq 21 (13 @ 40)
+            (13.0f + 13.0f) / 24.0f          // id 12 -> seq 21 (r1, backTo 0)
         };
         const i32 aid = (m_attacker >= 0 && m_attacker < 13) ? m_attacker : 0;
         if (m_scareT >= kScareDur[aid]) {
@@ -1169,6 +1178,33 @@ void FNaF2Game::TickOffice(f32 dt, const FNaF2Inputs& in) {
     if (m_viewing == 0) m_randomImage = 1 + rand() % 1000;
     // movement static burst decay
     if (m_moveStatic > 0.0f) m_moveStatic -= dt * 2.0f;
+
+    // v2.143: the Puppet cam flash (the office groups 609 + 365-371).
+    // While the monitor is up and the viewed room holds Mangle (the dump's
+    // "new foxy"; cam 11 excluded — group 609's "NOT at cam 11"), the
+    // "static" object is ARMED (alt[5] = 1). Each frame rolls the flash:
+    // groups 365/366/367 each fire on Random(50) == 1 (2%) and set their
+    // Puppet frame (65 / 73 / 210 — the group order means the LAST hit
+    // wins), group 368 joins the FACE close-up (216) once the 20 s night
+    // timer is past. Group 370 subtracts alt[4] the very next tick — the
+    // flash is a ONE-FRAME blink at a randomized ink — and group 369 puts
+    // the noise back.
+    m_nightT += dt;
+    m_glitchImg = 0;
+    m_glitchAlpha = 0.0f;
+    if (m_viewing > 0 && m_viewing != 11 &&
+        m_chars[C_NEW_FOXY].room == (RoomId)m_viewing) {
+        const i32 nPick = (m_nightT >= 20.0f) ? 4 : 3;
+        for (i32 g = 0; g < nPick; ++g) {
+            if ((rand() % 50) == 1) {
+                static const i32 kGlitchImg[4] = { 65, 73, 210, 216 };
+                m_glitchImg   = kGlitchImg[g];
+                // group 370's ink roll — the coefficient is randomized per
+                // flash (labeled: the exact CFT stack math is not decoded)
+                m_glitchAlpha = 0.35f + (f32)(rand() % 66) / 100.0f;
+            }
+        }
+    }
 
     // ---- clock, g483/484/485: AM +1/s, >= 70 -> hour ----
     m_amClock += dt;
@@ -1349,6 +1385,7 @@ void FNaF2Game::Tick(f32 dt, const FNaF2Inputs& in) {
                     if (audio.unlockAch) {
                         if (m_night >= 1 && m_night <= 5) audio.unlockAch(m_night - 1);
                         if (m_nightNext == 8 && m_allAre20) audio.unlockAch(5);
+                        if (m_night == 4 && m_soothedOk)    audio.unlockAch(6);
                         if (m_night == 6)                 audio.unlockAch(7);
                     }
                 }
@@ -1690,8 +1727,8 @@ void FNaF2Game::StartMinigame(i32 which) {
             RequestScreen(SCR_EIGHTBIT);
             m_mg.spawnPick = 1 + (rand() % 4);
             // v2.79: the old "slot 9 = SAVETHEM discovered" unlock is gone —
-            // the Xbox One set uses slot 9 for You Failed (the post-jumpscare
-            // event, a dump-verified tracker still TODO).
+            // the Xbox One set uses slot 9 for You Failed, which IS wired
+            // (it fires at the DispatchAttack choke point, v2.91).
             switch (m_mg.spawnPick) {
                 case 1: m_mg.h = 1; m_mg.v = 3; m_mg.px = 638; m_mg.py = 396; break;
                 case 2: m_mg.h = 3; m_mg.v = 4; m_mg.px = 388; m_mg.py = 396; break;

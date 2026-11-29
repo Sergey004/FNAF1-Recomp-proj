@@ -439,9 +439,9 @@ void FNaF2Render::RenderOffice(const FNaF2Game& game, f32 time, f32 pan, i32 sce
     // alt[0]=125+Random(50)/alt[1], act #65 sets coeff=(alt0+alt1)*alt2*alt3,
     // and alt[3] stays 0 in the plain office view (grp 363/364) -> the idle
     // office has NO noise overlay. The old title-recipe alpha (90..150
-    // always on) drowned the room. The glitch windows (alt[4]/alt[5] rolls,
-    // grp 365-369) are not wired into the game state yet — labeled
-    // deviation until the cam-glitch wave.
+    // always on) drowned the room. The cam-glitch wave (the Puppet flash,
+    // alt[4]/alt[5], grp 365-371) IS wired now (v2.143) — it renders on
+    // the monitor (RenderMonitor), not over the office.
     (void)time;
 
     // v2.59: the mask overlay (dump "mask come down"/"mask"/"mask up")
@@ -641,6 +641,19 @@ void FNaF2Render::RenderMonitor(const FNaF2Game& game, f32 time, f32 sinceSwitch
     // wash. It sits BEFORE the name plate and the bezel in the layer order.
     Draw(20, 711.0f, 545.0f, 31.0f, 25.0f, 0xFFFFFFFF);
 
+    // v2.143: the Puppet cam flash — the "static" object's anims 12-15
+    // (img 65 / 73 / 210 / 216). While the cams show Mangle's room the
+    // flash window is armed (group 609); a 2%/frame roll per group
+    // (365-368) blinks one of the Puppet frames over the feed for ONE
+    // frame at a randomized ink (group 370), then the noise returns
+    // (group 369). Drawn before the name plate and the bezel, like the
+    // noise patch.
+    if (game.GetGlitchImg() > 0) {
+        const u32 A = (u32)(game.GetGlitchAlpha() * 255.0f);
+        Draw(game.GetGlitchImg(), 0.0f, 0.0f, 1024.0f, 768.0f,
+             (A << 24) | 0x00FFFFFFu);
+    }
+
     // v2.132: the dump's camera name plate — "Active 14" (objInfo 75) sits
     // above the map and its animation follows the "viewing" counter (the
     // dump's groups 17..28: cam 1 -> anim 0, cam 2 -> anim 12 ... cam 12 ->
@@ -709,13 +722,20 @@ void FNaF2Render::DrawAttack(const FNaF2Game& game) {
     };
     static const i32 kCount[10] = { 13, 16, 12, 14, 13, 13, 12, 16, 15, 13 };
     static const i32 kSpd[10]   = { 50, 50, 40, 60, 50, 40, 40, 50, 50, 50 };
+    // v2.143: the bank's repeat/backTo per sequence — repeat 0 plays one
+    // pass and holds (ids 1/3/7); repeat 1 loops back to the `backTo` cell
+    // for a second pass before the jump (the dump's g450-458 exits)
+    static const i32 kBack[10]  = { 7, 7, 7, 0, 7, 7, 7, 6, 13, 0 };
     const i32 anim = game.GetScareAnim();
     if (anim < 12 || anim > 21) return;
     const i32 idx = anim - 12;
     const f32 fps = (f32)kSpd[idx] * 0.6f;
     int fi = (int)(game.GetScareTimer() * fps);
     if (fi < 0) fi = 0;
-    if (fi >= kCount[idx]) fi = kCount[idx] - 1;
+    if (fi >= kCount[idx]) {
+        const i32 tail = kCount[idx] - kBack[idx];   // the repeat-pass length
+        fi = kBack[idx] + (fi - kCount[idx]) % tail; // the second pass, then loop
+    }
     Draw(kFrames[idx][fi], 0.0f, 0.0f, 1024.0f, 768.0f, 0xFFFFFFFF);
 }
 
