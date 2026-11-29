@@ -1532,18 +1532,26 @@ void GameRender::RenderJumpscare(AnimatronicId anim, f32 elapsed) {
     }
 
     int frame = 0;
+    // v2.143 FIX: the kills play ONCE and hold their last frame until the
+    // state hands off — the dump's groups 117/118 set the animation ONCE
+    // (no periodic re-set) and the bank's repeat for 35/44 is 0 = play
+    // once. The old build looped the sequence, so Bonnie's 11-frame lunge
+    // (0.244 s per pass) replayed ~3x inside the dump-exact 0.650 s exit
+    // window (262/263) and Chica's 16-frame one ~2.5x. Freddy/Foxy exits
+    // fire at the anim's own end (1.033 / 0.833 s), so their loop never
+    // showed — they are clamp-once here too for exactness.
     if (anim == ANIM_FREDDY) {
-        // anim 65: 31 frames @ 30 FPS (speed 50), repeat 1 — loops like the original
-        frame = SCARE_FREDDY[CfAnimFrame(50, elapsed, 31, true)];
+        // anim 65: 31 frames @ 30 FPS (speed 50), repeat 1
+        frame = SCARE_FREDDY[CfAnimFrame(50, elapsed, 31, false)];
     } else if (anim == ANIM_FOXY) {
-        // anim 52: 25 frames @ 30 FPS (speed 50), repeat 1 — loops like the original
-        frame = SCARE_FOXY[CfAnimFrame(50, elapsed, 25, true)];
+        // anim 52: 25 frames @ 30 FPS (speed 50), repeat 1
+        frame = SCARE_FOXY[CfAnimFrame(50, elapsed, 25, false)];
     } else if (anim == ANIM_BONNIE) {
-        // anim 35: 11 frames @ 45 FPS (speed 75), repeat 0 — loops like the original
-        frame = SCARE_BONNIE_KILL[CfAnimFrame(75, elapsed, 11, true)];
+        // anim 35: 11 frames @ 45 FPS (speed 75), repeat 0 — one pass, hold
+        frame = SCARE_BONNIE_KILL[CfAnimFrame(75, elapsed, 11, false)];
     } else {
-        // anim 44: 16 frames @ ~60 FPS (speed 99), repeat 0 — loops like the original
-        frame = SCARE_CHICA_KILL[CfAnimFrame(99, elapsed, 16, true)];
+        // anim 44: 16 frames @ ~60 FPS (speed 99), repeat 0 — one pass, hold
+        frame = SCARE_CHICA_KILL[CfAnimFrame(99, elapsed, 16, false)];
     }
     // Scare frames are static 1600x720 room images on layer 0. The original
     // has NO screen shake -- the apparent jitter is the animation's own frame

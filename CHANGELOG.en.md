@@ -3,6 +3,22 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.143 — the kills play once, not three times
+
+- **The bug:** Bonnie's and Chica's jumpscare animations replayed ~3x
+  before the died hand-off. The kill anims' bank repeat is 0 = ONE pass
+  (Bonnie 11 frames @ 45 FPS = 0.244 s, Chica 16 @ ~60 FPS = 0.267 s),
+  but the renderer looped the sequence inside the dump-exact 0.650 s
+  exit window (groups 262/263) — Bonnie's lunge restarted ~2.7 times.
+- **The fix:** all four office kills (Bonnie 35 / Chica 44 / Freddy 65 /
+  Foxy 52) play ONCE and hold their last frame until the state hands
+  off, exactly like the CFT animation object with repeat 0. Freddy and
+  Foxy never showed the loop (their exit fires at the anim's own end,
+  1.033 / 0.833 s) — clamped too for exactness. The power-out dark-face
+  flicker keeps its dump backTo-5 loop (that one loops in the original).
+- Verified in the harness: the Bonnie kill at 0.30 s and 0.60 s renders
+  the IDENTICAL held frame (pixel hash), the lunge passes once.
+
 ## v2.142 — the east wing follows the dump's events exactly
 
 - **The feeds are event-exact now.** The whole east-wing table was dug

@@ -210,8 +210,8 @@ win → 3, night card → 6 → 0, office kills → 1 (died), power-out kill →
 
 | Scare | Trigger (office groups) | Kill presentation | XSCREAM | Exit |
 |---|---|---|---|---|
-| Bonnie | ready-to-attack-left + left door OPEN (214) -> crv=2 (22) -> camera down | Active 3 anim 35 set at 117 (loops); lights off; office pan centred 800 (225/230) | +9 ticks ≈ 0.150 s (228/229: alt2 10→1), ch9 | +39 ticks ≈ 0.650 s → "died" (262/263) |
-| Chica | mirror right side (244, crv=4 via 23, camera down 231) | anim 44 at 118, same | same | 0.650 s → "died" |
+| Bonnie | ready-to-attack-left + left door OPEN (214) -> crv=2 (22) -> camera down | Active 3 anim 35 set ONCE at 117 — the bank's repeat 0 = ONE pass (11 frames @ 45 FPS = 0.244 s), then the LAST frame holds to the exit (the port looped it ~3x inside the 0.650 s window — fixed v2.143); lights off; office pan centred 800 (225/230) | +9 ticks ≈ 0.150 s (228/229: alt2 10→1), ch9 | +39 ticks ≈ 0.650 s → "died" (262/263) |
+| Chica | mirror right side (244, crv=4 via 23, camera down 231) | anim 44 at 118, same (16 frames @ ~60 FPS = 0.267 s, one pass, hold) | same | 0.650 s → "died" |
 | Foxy | fox progress 5 → camera ripped down (321/322) + left door open | anim 52 at 323, doors hidden | SAME FRAME (323), ch9 | anim 52 ends (0.833 s) → "died" (325) |
 | Freddy | inside "freddy got in" + camera down + power ok + fox<5; 1-in-4 per 1 s tick (406, mean ~4 s) | anim 65 at 406; lights off; normal-view groups all gate bear.alt6==0 | anim 65 frame 7 ≈ 0.233 s (409), ch9 | anim 65 ends (1.033 s) → "died" (407) |
 | Golden | poster roll 1/100000 per s when 2B (425), show (44), appear in office (420) | the "yellow bear" sits in the office, no anim | none in the office | 300 ticks ≈ 5.0 s → "creepy end" (421/422): stop all + XSCREAM2 ch29, +1000 ms → End application. Escape = raise camera (423) |
