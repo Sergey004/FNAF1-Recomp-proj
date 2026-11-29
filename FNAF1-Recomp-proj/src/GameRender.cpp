@@ -481,6 +481,8 @@ GameRender::GameRender()
     m_prevMonitor = false;
     m_prevCam = -1;        // v2.7.9: no settled monitor cam yet
     m_goldenRoll = -1;     // v2.17: no "random for pic" roll yet
+    m_feedRoll  = -1;      // v2.142: Active 3's alterable[5] not rolled yet
+    m_feedT     = 0.0f;    // v2.142: the 1 s re-roll timer
     m_goldFredInOffice = false;   // v2.22: Golden Freddy not in the office
     m_goldenPosterArmed = false;  // v2.53: kill not armed at start
     m_lastT = 0.0f;
@@ -497,6 +499,15 @@ void GameRender::SetLookDir(f32 dir) {
 
 void GameRender::Tick(f32 dt) {
     m_time += dt;
+    // v2.142: Active 3's alterable[5] = Random(30)+1, re-rolled every 1.00 s
+    // (event group 388's timer). It picks the Chica/Bonnie door-stare frame
+    // from night 4 on (groups 58-60 / 46-48) — the stare flickers between
+    // the calm and the beak-open look while she holds the corner.
+    m_feedT += dt;
+    if (m_feedT >= 1.0f) {
+        m_feedT -= 1.0f;
+        m_feedRoll = 1 + rand() % 30;
+    }
     // static cycle: 8 frames (configured at 24 FPS in the ctor). 60 FPS looked
     // like a strobe; 24 FPS reads as "noise" flicker (tunable in the ctor).
     m_static.Tick(dt);
@@ -1019,10 +1030,12 @@ void GameRender::RenderOffice(const Game& game, bool phonePlaying) {
         m_raise.Stop();                            // v2.7.9: cancel a half-finished raise
         m_flash.Stop();
         m_prevCam = -1;                            // next arrival flashes (group 133)
-        // v2.17: group 348 rolls "random for pic" = random(1,100) every
-        // time viewing goes back to 0 (office view). Groups 41/42 read it
-        // when CAM 2B is watched: <2 -> Golden Freddy poster (anim 75).
-        m_goldenRoll = rand() % 100;
+        // v2.17: group 348 rolls "random for pic" = Random(100)+1 while
+        // viewing is 0 (the office view) — the value freezes when the
+        // monitor comes up. Groups 41/42 read it on CAM 2B (<2 -> the
+        // Golden Freddy poster, anim 75) and groups 51-55/74-76 on 4B/4A.
+        // v2.142: the range is 1..100 exactly as the dump's Random(100)+1.
+        m_goldenRoll = 1 + rand() % 100;
     }
     m_prevMonitor = monUp;
     if (m_wipe.Active())  m_wipe.Tick(dt);
@@ -1149,8 +1162,11 @@ static const f32 CAM_PAN_RANGE  = 320.0f;   // 1600 - 1280
 static const i32 CAM_PAN_SWEEP  = 320;      // ticks per one-way sweep
 static const i32 CAM_PAN_DWELL  = 100;      // dwell ticks at each end
 
-static int CamFeedFor(const Game& game, CameraId cam) {
-    // presence-aware feed selection (defaults verified from the pak)
+static int CamFeedFor(const Game& game, CameraId cam, int picRoll, int feedRoll) {
+    // presence-aware feed selection. v2.142: the east wing follows the
+    // dump's event groups exactly (docs/CAMERA_FINDINGS.md) — the presence
+    // frames only when the animatronic is AT the door corner, the empty
+    // corner and its rare poster variants off the "random for pic" roll.
     const AnimatronicAI& ai = game.GetAI();
     const Animatronic& bonnie = ai.GetAnimatronic(ANIM_BONNIE);
     const Animatronic& chica  = ai.GetAnimatronic(ANIM_CHICA);
@@ -1195,21 +1211,45 @@ static int CamFeedFor(const Game& game, CameraId cam) {
             if (b) return CAMFEED_3_BONNIE;
             return CAMFEED_3_EMPTY;
         case CAM_4A:
-            // v2.99 art audit: img 221 = the EAST HALL with CHICA standing
-            // at the far end — the gate was on Bonnie, who never takes the
-            // east wing, so Chica's visit rendered the empty hall.
-            // v2.140: Freddy passes through here on his way to the corner —
-            // the dump's own 4A-Freddy frame (487, the eyes under the lamp)
-            // replaces the empty hall for him too.
-            if (f) return CAMFEED_4A_FREDDY;
+            // v2.142: the dump's groups 74-80, in their priority order:
+            //   Chica in the hall -> her stare (221; the dump's second pose
+            //     frame, anim 45, is not identified yet — both poses draw it)
+            //   Freddy in the hall -> his silhouette (487, anim 63)
+            //   nobody: random 99 -> the near-duplicate hall (546, anim 67),
+            //           random 100 -> "IT'S ME" on the wall (554, anim 68),
+            //           otherwise the plain hall (67, anim 25)
             if (c) return CAMFEED_4A_FIGURE;
+            if (f) return CAMFEED_4A_FREDDY;
+            if (picRoll == 100) return CAMFEED_4A_ITSME;
+            if (picRoll == 99)  return CAMFEED_4A_EMPTY2;
             return CAMFEED_4A_EMPTY;
         case CAM_4B:
-            // v2.140 FIX (the 4B bug): the old "empty" handle 486 was
-            // FREDDY's stare frame — an empty corner showed Freddy. The
-            // real empty corner is 49; 486 is Freddy's own presence frame.
+            // v2.142: the dump's groups 51-60, in their priority order:
+            //   Freddy in the corner -> his face fills the frame (486,
+            //     anim 64; the old build drew it for an EMPTY corner)
+            //   Chica in the corner -> her stare: 220 always on nights 1-3,
+            //     from night 4 the 1 s roll (alterable[5]) picks 220 (<25)
+            //     / 476 (25..28) / the BEAK-OPEN 451 (>=29) — the stare
+            //     flickers while she holds the corner
+            //   nobody: the empty corner (49, anim 23) with the RULES FOR
+            //     SAFETY poster, which the four newspaper clippings replace
+            //     1% each per monitor raise (random 97..100, groups 52-55):
+            //     549 "Kids vanish at local pizzeria - bodies not found",
+            //     550 "threatened with shutdown over sanitation", 551 "Five
+            //     children now reported missing", 552 "said to close by
+            //     years end"
             if (f) return CAMFEED_4B_FREDDY;
-            if (c) return CAMFEED_4B_CHICA;
+            if (c) {
+                if (game.GetCurrentNight() >= 4) {
+                    if (feedRoll >= 29) return CAMFEED_4B_CHICA_OPEN;
+                    if (feedRoll >= 25) return CAMFEED_4B_CHICA2;
+                }
+                return CAMFEED_4B_CHICA;
+            }
+            if (picRoll == 97) return CAMFEED_4B_PAPER1;
+            if (picRoll == 98) return CAMFEED_4B_PAPER2;
+            if (picRoll == 99) return CAMFEED_4B_PAPER3;
+            if (picRoll == 100) return CAMFEED_4B_PAPER4;
             return CAMFEED_4B_EMPTY;
         case CAM_5:
             if (b) return CAMFEED_5_BONNIE;
@@ -1279,7 +1319,7 @@ void GameRender::RenderCamera(const Game& game, bool phonePlaying) {
         else
             feed = COVE[st];
     } else if (cam >= CAM_1A && cam <= CAM_7) {
-        feed = CamFeedFor(game, cam);
+        feed = CamFeedFor(game, cam, GetGoldenRoll(), GetFeedRoll());
         // v2.53 (dump g40): Foxy's sprint shows ON the CAM 2A feed — the
         // monitor scene-object plays anim 51 (33 frames @39 FPS, holds the
         // last frame) instead of the hall's stills for the run's length.
@@ -1299,7 +1339,7 @@ void GameRender::RenderCamera(const Game& game, bool phonePlaying) {
         // on 2B; without the arm the art roll (per monitor session) still
         // surfaces it 1/100 as pure decor.
         if (cam == CAM_2B && feed == CAMFEED_2B_EMPTY &&
-            (m_goldenPosterArmed || m_goldenRoll == 0))
+            (m_goldenPosterArmed || m_goldenRoll == 1))
             feed = CAMFEED_2B_GOLDENFREDDY;
     }
     // Authentic drift: in the original the office view pans with the

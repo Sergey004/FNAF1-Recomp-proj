@@ -121,6 +121,8 @@ public:
 
     // v2.22: Golden Freddy ("yellow bear") support
     int  GetGoldenRoll() const;            // this session's 1/100 poster roll (-1 unrolled)
+    void SetGoldenRoll(int r) { m_goldenRoll = r; }   // v2.142: the harness pins it
+    int  GetFeedRoll() const { return m_feedRoll; }   // v2.142: alterable[5], 1..30 / s
     void SetGoldenFreddyInOffice(bool on); // slumped Golden Freddy (img 573) in the office
     // v2.53 (dump g43): while the ARM is live, CAM 2B always shows the
     // Golden poster. Fed by main's golden state machine.
@@ -206,6 +208,8 @@ private:
     CfAnimTimer m_raise;    // v2.7.9: tablet raise (obj 68, 11 frames)
     int  m_prevCam;       // v2.7.9: cam of the last settled monitor frame (-1 none)
     int  m_goldenRoll;    // v2.17: "random for pic" rolled on each monitor drop
+    int  m_feedRoll;      // v2.142: Active 3's alterable[5], Random(30)+1 / 1 s
+    f32  m_feedT;         // v2.142: that roll's 1 s timer
     bool m_goldFredInOffice; // v2.22: Golden Freddy slumped in the office
     bool m_goldenPosterArmed; // v2.53: kill arm live -> 2B always shows him
     f32  m_lastT;};

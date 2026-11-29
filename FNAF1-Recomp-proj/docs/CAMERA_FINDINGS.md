@@ -26,10 +26,62 @@ DIFFERENT camera. Everything from 2B onward was scrambled:
 | 2B  | 486 empty / 205 Bonnie / 354 Chica | 0 empty / 479 Bonnie / 478 Chica |
 | 3   | 62/190           | same values, but note 62 IS the closet (was correct by luck) |
 | 4A  | 67/221           | same (was correct)      |
-| 4B  | 49 empty / 220   | 486 empty / 220 Chica   |
+| 4B  | 49 empty / 220   | 486 "empty" / 220 Chica — CORRECTED in v2.140/2.142, see below |
 | 5   | 540 empty / 555  | 83 empty / 555 Bonnie   |
 | 6   | audio only       | audio only (correct)    |
 | 7   | 41/217           | same (was correct)      |
+
+## v2.140/v2.142 correction: the east wing, per the EVENT groups
+
+The v2.7.10 table above read anim 64 as 4B's "empty corner" — a guess.
+The event groups name the conditions exactly (frame 3, office):
+
+    "random for pic" = Random(100)+1, re-rolled EVERY FRAME the monitor is
+    down (group 348), frozen while it is up.
+    Active 3 alterable[5] = Random(30)+1, re-rolled every 1.00 s (group 388).
+    chica/bonnie alterable[3] = Random(2)+1, re-rolled on each of their
+    moves (groups 192/193: "move who?" == 1/2).
+
+CAM 4B (viewing==42):
+
+    G56: Freddy AT "cam 4B"            -> anim 64 = [486] FREDDY's face
+                                          (NOT the empty corner!)
+    G57: Chica AT "cam 4B", night < 4  -> anim 38 = [220] the stare
+    G58: Chica AT, night >= 4, alt[5] < 25    -> anim 38 = [220]
+    G59: Chica AT, night >= 4, alt[5] 25..28  -> anim 56 = [476]
+    G60: Chica AT, night >= 4, alt[5] >= 29   -> anim 57 = [451] beak open
+    G51: nobody, random <= 96  -> anim 23 = [49]  the empty corner with
+                                          the RULES FOR SAFETY poster
+    G52..55: nobody, random == 97/98/99/100 -> anim 69..72 = [549..552]
+                                          the poster replaced by one of
+                                          the four NEWSPAPER clippings:
+                                          549 "Kids vanish at local
+                                              pizzeria - bodies not found"
+                                          550 "Local pizzeria threatened
+                                              with shutdown over sanitation"
+                                          551 "Five children now reported
+                                              missing. Suspect convicted."
+                                          552 "Local pizzeria said to
+                                              close by years end"
+
+So the v2.7.10 verdict was doubly wrong: 486 is Freddy's OWN frame (the
+v2.140 bug — an empty 4B showed Freddy), and 49 is NOT the west corner:
+the pixel diff puts 49 next to 549 (d=2.9, the same room, poster swap)
+and 22+ away from the 2B family — it is the EAST corner's RULES poster.
+
+CAM 4A (viewing==4):
+
+    G74/G77: nobody (Freddy at 4B)     -> anim 25 = [67]  the empty hall
+    G75: nobody, random == 99          -> anim 67 = [546] the near-duplicate
+    G76: nobody, random == 100         -> anim 68 = [554] "IT'S ME" wall
+    G78: Freddy AT "cam 4A", not at 4B -> anim 63 = [487] his silhouette,
+                                          the eyes under the lamp
+    G79/G80: Chica AT "cam 4A", her pose 1/2 -> anim 39 = [221] / anim 45
+                                          = [?] (the second pose's image is
+                                          not identified yet; both draw 221)
+
+CAM 1C stage 3 (groups 64/65): random > 10 -> anim 50 = [240] gone;
+random <= 10 -> anim 73 = [553] the "IT'S ME" sign (wired v2.36).
 
 Net effect in v2.7.9: CAM 2B showed the BACKSTAGE (83), CAM 4B showed a
 2B poster variant (49), CAM 5 showed the 2B golden-poster room (540).

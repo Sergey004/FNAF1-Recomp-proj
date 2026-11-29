@@ -292,26 +292,53 @@ enum PakCamFeed {
                                // (Chica never takes the west corner)
     CAMFEED_3_EMPTY    = 62,
     CAMFEED_3_BONNIE   = 190,
+    // ---- the east wing, EXACTLY per the dump's event groups (v2.142) ----
+    // The feed is "Active 3" (obj 44); the events pick its animation per
+    // camera. The rolls: "random for pic" = Random(100)+1 re-rolled every
+    // frame the monitor is DOWN (group 348) and frozen while it is up;
+    // Active 3's alterable[5] = Random(30)+1 re-rolled every 1.00 s
+    // (group 388). anim -> image from the docs' decoded animation tables.
+    //
+    // CAM 4A (viewing==4, groups 74-80):
+    //   G74/G77 anim 25 = [67]  empty hall (random <= 98 / Freddy at 4B)
+    //   G75     anim 67 = [546] empty hall, near-duplicate (random == 99)
+    //   G76     anim 68 = [554] "IT'S ME" scrawled on the wall (random == 100)
+    //   G78     anim 63 = [487] FREDDY's silhouette, eyes under the lamp
+    //   G79     anim 39 = [221] Chica standing at the far end (her pose 1)
+    //   G80     anim 45 = [?]    Chica, pose 2 — the image is not identified
+    //                           yet, both poses draw 221 (labeled)
     CAMFEED_4A_EMPTY   = 67,
-    // v2.99 art audit: img 221 = the EAST HALL with Chica standing at the
-    // far end (the 4A presence frame — Chica's wing, not Bonnie's)
-    CAMFEED_4A_FIGURE  = 221,
-    // v2.140 art audit: img 487 = the EAST HALL with FREDDY's silhouette
-    // (the glowing eyes far down the hall under the lamp) — the dump has
-    // its own 4A-Freddy frame; the old gate drew the empty hall instead.
-    // img 546 is the same hall empty (a static-flicker variant of 67) and
-    // img 554 is the rare "IT'S ME" wall variant.
-    CAMFEED_4A_FREDDY  = 487,
-    // v2.140 FIX (the 4B bug): the old "empty" handle 486 is FREDDY's own
-    // frame — his face fills the frame with the "Don't touch Freddy" rules
-    // poster behind, so an EMPTY 4B showed Freddy standing there. The real
-    // empty corner is img 49 (the checkered floor, the stars, the RULES
-    // FOR SAFETY poster and the crumpled paper balls — nobody in frame).
-    // img 486 keeps its rightful place as Freddy's 4B presence frame; the
-    // Chica set is 220 (stare) with 476 (its flicker variant) and 451
-    // (the beak-open stare).
+    CAMFEED_4A_EMPTY2  = 546,  // the near-duplicate hall (random 99)
+    CAMFEED_4A_ITSME   = 554,  // "IT'S ME" on the wall (random 100)
+    CAMFEED_4A_FIGURE  = 221,  // Chica at the far end
+    CAMFEED_4A_FREDDY  = 487,  // Freddy's eyes down the hall
+    // CAM 4B (viewing==42, groups 51-60):
+    //   G51     anim 23 = [49]  the EMPTY corner: the checkered floor, the
+    //                           RULES FOR SAFETY poster, the crumpled paper
+    //                           balls (random <= 96)
+    //   G52..55 anim 69..72 = [549..552] the poster is replaced by one of
+    //                           the four NEWSPAPER clippings, 1% each:
+    //                           549 "Kids vanish at local pizzeria - bodies
+    //                               not found"
+    //                           550 "Local pizzeria threatened with
+    //                               shutdown over sanitation"
+    //                           551 "Five children now reported missing.
+    //                               Suspect convicted."
+    //                           552 "Local pizzeria said to close by
+    //                               years end"
+    //   G56     anim 64 = [486] FREDDY: his face fills the frame
+    //   G57/58  anim 38 = [220] Chica staring up (nights 1-3 always, from
+    //                           night 4 when alterable[5] < 25)
+    //   G59     anim 56 = [476] Chica, the same stare (25..28)
+    //   G60     anim 57 = [451] Chica, the BEAK-OPEN stare (>= 29)
     CAMFEED_4B_EMPTY   = 49,
+    CAMFEED_4B_PAPER1  = 549,  // "Kids vanish at local pizzeria"
+    CAMFEED_4B_PAPER2  = 550,  // "threatened with shutdown over sanitation"
+    CAMFEED_4B_PAPER3  = 551,  // "Five children now reported missing"
+    CAMFEED_4B_PAPER4  = 552,  // "said to close by years end"
     CAMFEED_4B_CHICA   = 220,
+    CAMFEED_4B_CHICA2  = 476,  // the same stare, from night 4 (25..28)
+    CAMFEED_4B_CHICA_OPEN = 451, // the beak-open stare (>= 29)
     CAMFEED_4B_FREDDY  = 486,
     CAMFEED_5_EMPTY    = 83,   // THE backstage: endo on table + heads shelf
     CAMFEED_5_BONNIE   = 555,

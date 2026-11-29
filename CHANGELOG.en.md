@@ -3,6 +3,40 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.142 — the east wing follows the dump's events exactly
+
+- **The feeds are event-exact now.** The whole east-wing table was dug
+  out of the office frame's event groups (51-60 for 4B, 74-80 for 4A)
+  and wired as-is: the presence frames appear only when the animatronic
+  is AT the door corner, the empty room and its rare poster variants are
+  driven by the dump's own rolls.
+- **The two rolls, per the dump.** "random for pic" = Random(100)+1,
+  re-rolled every frame the monitor is DOWN and frozen while it is up
+  (group 348; the port rolled it on the drop — now the range is 1..100
+  exactly). Active 3's alterable[5] = Random(30)+1, re-rolled every
+  1.00 s (group 388) — it picks the door-stare frame from night 4 on.
+- **CAM 4B: the poster turns into a newspaper.** With nobody in the
+  corner the feed shows the empty corner (49, the RULES FOR SAFETY
+  poster) — and 1% per monitor raise the poster is replaced by one of
+  the four NEWSPAPER clippings (random 97..100): "Kids vanish at local
+  pizzeria - bodies not found" (549), "Local pizzeria threatened with
+  shutdown over sanitation" (550), "Five children now reported missing.
+  Suspect convicted." (551), "Local pizzeria said to close by years end"
+  (552). The "IT'S ME" the user remembered is 4A's wall and the cove's
+  sign — both wired.
+- **CAM 4A: the "IT'S ME" wall.** With the hall empty, random 99 shows
+  the near-duplicate hall (546) and random 100 the hall with "IT'S ME"
+  scrawled on the wall (554). Freddy's own hall frame (487, the eyes
+  under the lamp) stays gated on his presence.
+- **Chica's corner stare flickers from night 4.** While she holds 4B the
+  1 s roll picks the calm stare (220, <25), its variant (476, 25..28) or
+  the BEAK-OPEN stare (451, >=29) — exactly the dump's groups 58-60.
+- **docs/CAMERA_FINDINGS.md** got the full evidence chain (the v2.7.10
+  table's "486 empty" guess is corrected; the pixel diff puts img 49 in
+  the 4B family, not 2B).
+- The harness renders 4B in five states (empty / Chica / Freddy / two
+  newspapers) plus 4A's "IT'S ME"; the full 8-game run still passes.
+
 ## v2.141 — the unused title stubs are gone
 
 - The title menu's stub screens — the night select (the NIGHT 1..7 grid)
