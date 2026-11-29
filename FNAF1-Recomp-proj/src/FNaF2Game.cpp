@@ -1801,6 +1801,156 @@ void FNaF2Game::MgCrt(f32 dt) {
     }
 }
 
+// ============================================================
+// v2.147 — the dump's collision model
+//
+// The 8-bit frames place collision PROBES around the player and test
+// them against the room's obstacles; a step is allowed when the probe
+// in that direction overlaps nothing.
+//
+//   the minigames (frames 23/24/25): four "feel" objects around the
+//     player (the frame's group 2) — left (-85,1), right (79,-1),
+//     top (-1,-59), bottom (-1,77) rel the player; the probe images
+//     383 = 32x68 hotspot (15,31) and 399 = 90x32 hotspot (42,15).
+//   SAVETHEM (frame 19): the "move up/down/left/right" markers (the
+//     group's event 17) — pos (1,-61) / (-1,63) / (79,-3) / (-83,3)
+//     rel the hit box; the images 653 = 94x62 hotspot (47,31) and
+//     654 = 58x102 hotspot (29,51).
+//
+// The CTF collision MASKS are not in the dump, so the visible wall art
+// (the Backdrop objects and the barrier objects) stands in for them —
+// the dump's own rects, so the rooms block where they really do.
+// ============================================================
+
+namespace {
+struct MgRect { i32 x, y, w, h; };
+
+inline bool MgOverlap(i32 ax, i32 ay, i32 aw, i32 ah, const MgRect& b) {
+    return ax < b.x + b.w && ax + aw > b.x && ay < b.y + b.h && ay + ah > b.y;
+}
+
+// The wall minus the doorways ("leave" objects): the probe overlaps the
+// wall only where the wall is solid. The pieces are the intersection
+// rectangle with the doorway zones cut out.
+inline bool MgOverlapOutsideLeaves(i32 ax, i32 ay, i32 aw, i32 ah,
+                                   const MgRect& w, const MgRect* leaves, int nl) {
+    i32 x0 = ax > w.x ? ax : w.x;
+    i32 y0 = ay > w.y ? ay : w.y;
+    i32 x1 = (ax + aw) < (w.x + w.w) ? (ax + aw) : (w.x + w.w);
+    i32 y1 = (ay + ah) < (w.y + w.h) ? (ay + ah) : (w.y + w.h);
+    if (x0 >= x1 || y0 >= y1) return false;
+    MgRect pieces[32];
+    int np = 0;
+    pieces[np].x = x0; pieces[np].y = y0; pieces[np].w = x1 - x0; pieces[np].h = y1 - y0;
+    ++np;
+    for (int i = 0; i < nl && np > 0; ++i) {
+        const MgRect& L = leaves[i];
+        int out = 0;
+        for (int k = 0; k < np; ++k) {
+            const MgRect p = pieces[k];
+            const i32 ix0 = p.x > L.x ? p.x : L.x;
+            const i32 iy0 = p.y > L.y ? p.y : L.y;
+            const i32 ix1 = (p.x + p.w) < (L.x + L.w) ? (p.x + p.w) : (L.x + L.w);
+            const i32 iy1 = (p.y + p.h) < (L.y + L.h) ? (p.y + p.h) : (L.y + L.h);
+            if (ix0 >= ix1 || iy0 >= iy1) { if (out < 32) pieces[out++] = p; continue; }
+            if (p.y < iy0 && out < 32) { MgRect q = p; q.h = iy0 - p.y; pieces[out++] = q; }
+            if (iy1 < p.y + p.h && out < 32) { MgRect q = p; q.y = iy1; q.h = p.y + p.h - iy1; pieces[out++] = q; }
+            if (p.x < ix0 && out < 32) { MgRect q = p; q.w = ix0 - p.x; q.y = iy0; q.h = iy1 - iy0; pieces[out++] = q; }
+            if (ix1 < p.x + p.w && out < 32) { MgRect q = p; q.x = ix1; q.w = p.x + p.w - ix1; q.y = iy0; q.h = iy1 - iy0; pieces[out++] = q; }
+        }
+        np = out;
+    }
+    for (int k = 0; k < np; ++k)
+        if (pieces[k].w > 0 && pieces[k].h > 0) return true;
+    return false;
+}
+
+// frame 23 (TAKE CAKE): the Backdrop walls (405/407/410/413/400)
+const MgRect kMgWalls1[] = {
+    { 162, 202,  32, 414 }, { 868, 212,  32, 414 },
+    { 162, 616, 738,  26 }, { 162, 170, 186,  40 },
+    { 346, 180, 114,  18 }, { 458, 171, 442,  34 },
+};
+// frame 24 (GIVE GIFTS): 724/730/727
+const MgRect kMgWalls2[] = {
+    {  66,  97,  32, 626 }, { 936,  98,  32, 626 },
+    {  64, 712, 906,  26 }, {  66,  96, 902,  30 },
+};
+// frame 25 (FOXY'S PARTY): 724/781/382/778 + the page-2 wall
+const MgRect kMgWalls3[] = {
+    {  66,  97,  32, 626 }, { 1892, 102, 32, 626 },
+    {  64, 712, 1860, 26 }, { 938, 102, 32, 316 },
+    {  68,  96, 1856, 30 },
+};
+// frame 19 (SAVETHEM): the border walls (639/640) + the barriers (641/642)
+const MgRect kHubWalls[] = {
+    {  -2,  -8,  310,  88 }, { 714,  -8,  310,  88 },
+    {  -2, 680,  310,  88 }, { 716, 682,  310,  88 },
+    {  -2,  80,  102, 134 }, {  -2, 550,  102, 134 },
+    { 926,  79,  102, 134 }, { 926, 550,  102, 134 },
+    { 308,  -8,  408,  88 }, { 308, 684,  408,  88 },
+    {   4, 213,   96, 342 }, { 927, 213,   96, 342 },
+};
+// the doorways in those walls ("leave top/bottom/left/right", 644/643) —
+// the wall art carries a gap there, so the probes may pass through
+const MgRect kHubLeaves[] = {
+    { 499,  -1, 466,  78 },   // leave top
+    { 525, 771, 466,  78 },   // leave bottom
+    {  -1, 369,  70, 330 },   // leave left
+    { 1023, 377, 70, 330 },   // leave right
+};
+} // namespace
+
+bool FNaF2Game::MgBlocked(i32 dx, i32 dy) const {
+    // the probe in the movement direction (the dump's offsets)
+    i32 rx, ry, rw, rh;
+    if (dx < 0)      { rx = m_mg.px - 100; ry = m_mg.py -  30; rw = 32; rh =  68; }
+    else if (dx > 0) { rx = m_mg.px +  64; ry = m_mg.py -  32; rw = 32; rh =  68; }
+    else if (dy < 0) { rx = m_mg.px -  43; ry = m_mg.py -  74; rw = 90; rh =  32; }
+    else             { rx = m_mg.px -  43; ry = m_mg.py +  62; rw = 90; rh =  32; }
+    const MgRect* walls = 0;
+    int n = 0;
+    if (m_mg.game == 2)      { walls = kMgWalls1; n = (int)(sizeof(kMgWalls1)/sizeof(MgRect)); }
+    else if (m_mg.game == 3) { walls = kMgWalls2; n = (int)(sizeof(kMgWalls2)/sizeof(MgRect)); }
+    else if (m_mg.game == 4) { walls = kMgWalls3; n = (int)(sizeof(kMgWalls3)/sizeof(MgRect)); }
+    else return false;
+    for (int i = 0; i < n; ++i)
+        if (MgOverlap(rx, ry, rw, rh, walls[i])) return true;
+    return false;
+}
+
+bool FNaF2Game::HubBlocked(i32 dx, i32 dy) const {
+    // The "move up/down/left/right" markers are VISIBLE ARROWS (img 653/654)
+    // whose collision masks the dump does not carry. Their hotspot point
+    // stands in, with a small probe around it (a point would wedge the
+    // player on the wall's edge instead of sliding past it into the
+    // doorway); the dump's offsets (1,-61) / (-1,63) / (79,-3) / (-83,3)
+    // rel the hit box.
+    i32 px, py;
+    if (dy < 0)      { px = m_mg.px +  1; py = m_mg.py - 61; }
+    else if (dy > 0) { px = m_mg.px - 1; py = m_mg.py + 63; }
+    else if (dx > 0) { px = m_mg.px + 79; py = m_mg.py -  3; }
+    else             { px = m_mg.px - 83; py = m_mg.py +  3; }
+    const i32 rx = px - 6, ry = py - 6, rw = 12, rh = 12;
+    const int n = (int)(sizeof(kHubWalls)/sizeof(MgRect));
+    const int nl = (int)(sizeof(kHubLeaves)/sizeof(MgRect));
+    for (int i = 0; i < n; ++i) {
+        // the probe inside the wall but NOT in a doorway
+        const MgRect& w = kHubWalls[i];
+        if (rx >= w.x + w.w || rx + rw <= w.x || ry >= w.y + w.h || ry + rh <= w.y) continue;
+        bool inDoor = false;
+        for (int k = 0; k < nl; ++k) {
+            const MgRect& L = kHubLeaves[k];
+            if (rx + rw > L.x && rx < L.x + L.w && ry + rh > L.y && ry < L.y + L.h) { inDoor = true; break; }
+        }
+        if (!inDoor) return true;
+    }
+    // the room's furniture (the port's per-room dressing): the stage, the
+    // dead bots, the fan and the party tables
+    if (HubObstacleAt((f32)px, (f32)py)) return true;
+    return false;
+}
+
 void FNaF2Game::MgAttack(i32 animValue) {
     // the scripted attack (frames 23/24/25): the attack animation + Xscream2,
     // then -> the load frame. The frame lists ride the "attack animation"
@@ -1832,9 +1982,15 @@ void FNaF2Game::MgStep(const FNaF2Inputs& in, i32 stepPx) {
 
     m_mg.px += dx;
     m_mg.py += dy;
-    // the walkable band (the dump gates on the background collision, which
-    // needs pixel data — the port clamps to the rooms' walkable rect;
-    // labeled approximation)
+    // v2.147: the dump's collision — the probe in the movement direction
+    // (the "feel" objects) must not overlap a wall. The old build clamped
+    // the player to a plain rectangle (a labeled approximation).
+    if (MgBlocked(dx, dy)) {
+        m_mg.px -= dx;
+        m_mg.py -= dy;
+        return;
+    }
+    // and the frame's own bounds (the page-2 wall in FOXY'S PARTY)
     const i32 maxX = (m_mg.game == 4) ? 1980 : 960;
     if (m_mg.px < 60)  m_mg.px = 60;
     if (m_mg.px > maxX) m_mg.px = maxX;
@@ -1937,11 +2093,11 @@ void FNaF2Game::TickEightBit(f32 dt, const FNaF2Inputs& in) {
         else if (in.mgLeft)  { dx = -20; m_mg.facing = 3; }
         else if (in.mgRight) { dx =  20; m_mg.facing = 1; }
         if (dx != 0 || dy != 0) {
-            // the sensor sits one step ahead (the dump's move-* actives);
-            // blocked by furniture or the room borders
-            const f32 sx = (f32)m_mg.px + dx * 1.5f;
-            const f32 sy = (f32)m_mg.py + dy * 1.5f;
-            if (!HubObstacleAt(sx, sy)) {
+            // v2.147: the dump's collision — the "move up/down/left/right"
+            // marker in that direction is tested against the walls, the
+            // barriers and the furniture (the old build used a point probe
+            // one and a half steps ahead)
+            if (!HubBlocked(dx, dy)) {
                 m_mg.px += dx; m_mg.py += dy;
             }
             // the edge wraps (groups 32-35): the room grid + reposition.

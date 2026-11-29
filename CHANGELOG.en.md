@@ -3,6 +3,25 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.147 — the 8-bit games collide like the original
+
+- **The collision is the dump's model now.** The frames put collision
+  probes around the player and test them against the room's obstacles:
+  the minigames' four "feel" objects (left (-85,1), right (79,-1), top
+  (-1,-59), bottom (-1,77) rel the player; the images 383 = 32x68 and
+  399 = 90x32) and SAVETHEM's "move up/down/left/right" arrows (the
+  offsets (1,-61) / (-1,63) / (79,-3) / (-83,3)). The CTF collision masks
+  are not in the dump, so the visible wall art (the Backdrop objects and
+  the barrier objects 641/642) stands in for them — with the doorway
+  zones ("leave" 643/644) cut out of the walls, so the player has to line
+  up with the gap like the original. The old build clamped the player to
+  a plain rectangle and ignored the walls.
+- **Verified in the harness:** in TAKE CAKE the player stops at px=308 /
+  px=758 (left/right) and py=279 (up) — the probe edges exactly at the
+  dump's wall rects; in SAVETHEM the left wall blocks at px=183 until
+  the player walks down to the doorway (py=616), and then the room
+  changes (h 0 -> 1).
+
 ## v2.146 — the 8-bit games get their CRT overlay
 
 - **The scanline strips are drawn as the dump has them.** The old build

@@ -353,6 +353,19 @@ a blip spot every 10 s; the minigames: the inks every 10 s —
 of the 9 blip lines). The old build drew one strip stretched over the
 whole screen — a guess.
 
-Still not drawn: the **barrier/exit trigger objects** (imgs 641-644) —
-the movement bounds are the walkable-rect clamp (labeled); the dump-exact
-barrier positions above are what a later pass would use.
+The **collision is now the dump's model** (v2.147): the frames put
+collision PROBES around the player and test them against the room's
+obstacles — the minigames' four "feel" objects (left (-85,1), right
+(79,-1), top (-1,-59), bottom (-1,77) rel the player; the images 383 =
+32x68 and 399 = 90x32) and SAVETHEM's "move up/down/left/right" arrows
+(the offsets (1,-61) / (-1,63) / (79,-3) / (-83,3)). The CTF collision
+MASKS are not in the dump, so the visible wall art (the Backdrop objects
+and the barrier objects 641/642) stands in for them — with the doorway
+zones ("leave" 643/644) cut out of the walls, so the player has to line
+up with the gap exactly like the original.
+
+Verified in the harness: in TAKE CAKE the player stops at px=308 / px=758
+(left/right) and py=279 (up) — the probe edges exactly at the dump's wall
+rects (405/400) instead of the old plain rectangle clamp; in SAVETHEM the
+left wall blocks at px=183 until the player walks down to the doorway
+(py=616), and then the room changes (h 0 -> 1).

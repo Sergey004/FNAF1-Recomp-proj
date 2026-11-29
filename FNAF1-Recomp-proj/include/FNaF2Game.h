@@ -371,6 +371,8 @@ private:
     void MgStep(const FNaF2Inputs& in, i32 stepPx);   // the shared grid-step
     void MgAttack(i32 animValue);                     // the scripted attack -> load
     void MgCrt(f32 dt);                              // v2.146: the CRT overlay timers
+    bool MgBlocked(i32 dx, i32 dy) const;            // v2.147: the probe collision
+    bool HubBlocked(i32 dx, i32 dy) const;           // v2.147: the SAVETHEM probe
     bool HubObstacleAt(f32 x, f32 y) const;
     void HubDressRoom();                              // re-dress on room change
 
