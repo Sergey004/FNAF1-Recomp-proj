@@ -12,6 +12,7 @@
 
 #include "FNaF4Render.h"
 #include "FNaF4Game.h"
+#include "FNaF4Cutscenes.h"   // v2.153: the generated cutscene world tiles
 #include "PakLoader.h"
 #include "SpriteBatch.h"
 #include "TextRenderer.h"
@@ -538,6 +539,15 @@ void FNaF4Render::RenderCutscene(const FNaF4Game& game) {
     // the strings recovered from the frame-12 events (act #88), the
     // speaker colors verbatim; the talk box (img 1083 plate family).
     const f32 ox = 512.0f - cs.camX, oy = 384.0f - cs.camY;
+    // v2.153: the house world — the dump's own tile list (the generated
+    // FNaF4Cutscenes.h: ~120 Backdrop tiles + the Quick Backdrop rects in
+    // the dump's draw order). The old build drew only the player, the boy
+    // and the talk box, so the whole house was missing (the cutscene
+    // rendered black).
+    for (int i = 0; i < kF4CutWorldCount; ++i) {
+        const F4CutInst& in = kF4CutWorld[i];
+        Draw(in.img, ox + (f32)in.x, oy + (f32)in.y, (f32)in.w, (f32)in.h, 0xFFFFFFFF);
+    }
     Draw(980, ox + cs.px - 31.0f, oy + cs.py - 31.0f, 62.0f, 62.0f, 0xFFFFFFFF);
     Draw(983, ox + cs.px - 51.0f, oy + cs.py + 20.0f, 102.0f, 120.0f, 0xFF909090);
     // the WASD hint (img 311) rides above the player per the dump instance

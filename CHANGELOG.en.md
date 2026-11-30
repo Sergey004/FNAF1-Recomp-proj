@@ -3,6 +3,23 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.153 — the FNAF4 cutscene world is the dump's world
+
+- **The house was missing from the cutscenes.** The "Cutscenes" frame
+  (5120x3840) is built from ~120 Backdrop tiles (the walls, the grass, the
+  room pieces) and the Quick Backdrop rectangles (each with its own fill
+  image stretched to its rect); the port drew only the player, the boy,
+  the talk box and the WASD hint, so the cutscene rendered black. The
+  tiles are now the dump's own instance list, generated into
+  include/FNaF4Cutscenes.h in the dump's draw order.
+- **The FNAF4 layer map** (the 19 frames, the bedroom's six layers, the
+  cutscene world's layers, the timers, the text faces) is in
+  docs/FNAF4_LAYERS.md.
+- Note for the next audit: the ctfak's frame-replay AND frame-runtime
+  renders of FNAF4 come out black (the engine's renderer does not produce
+  this game's room art), so FNAF4 is audited against the dump's structure
+  instead of the engine images.
+
 ## v2.152 — the FNAF3 frame audit
 
 - **The animation rates were off in several places.** CTF's speed is
