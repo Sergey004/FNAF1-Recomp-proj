@@ -12,6 +12,7 @@
 #include "FNaF3Scares.h"
 #include "FNaF3Office.h"
 #include "FNaF3Game.h"
+#include "FNaF3Arcade.h"   // v2.151: the generated arcade board instances
 #include "PakLoader.h"
 #include "SpriteBatch.h"
 #include "TextRenderer.h"
@@ -968,95 +969,36 @@ void FNaF3Render::RenderMinigame(const FNaF3Game& game, f32 time) {
     if (!m_batch) return;
     const f32 ox = -mg.camX, oy = -mg.camY;   // world -> screen offset
 
-    // the black page tiles (img 721 family) over the 3072x2304 world
-    static const int kBg[7] = { 0, 721, 724, 724, 724, 724, 724 };
-    for (int x = 0; x < 3; ++x)
-        for (int y = 0; y < 3; ++y)
-            Draw(kBg[mg.game], ox + (f32)(x * 1024), oy + (f32)(y * 768),
-                 1024.0f, 768.0f, 0xFFFFFFFF);
-
-    // the platform kit (the dump's platform images at their layout spots —
-    // the same numbers as the collision tables in FNaF3Game.cpp)
+    // v2.151: the board is the DUMP's own instance list (the generated
+    // FNaF3Arcade.h): the nine 1024x768 page tiles (721), the board tiles
+    // and the two layer-2 plates. The old build drew a hand-made subset of
+    // the tiles (with a few wrong sizes and the wrong page image), so the
+    // boards came out nearly black while the engine's frame replay shows
+    // the whole board.
     {
-        struct Plat { int img; f32 x, y, w, h; };
-        static const Plat kBB[] = {
-            { 712, 106, 668, 762, 30 }, { 712, 106, 132, 762, 30 },
-            { 710,  36,  28, 543, 42 }, { 712, 1828, 1160, 762, 30 },
-            { 712, 2180, 1652, 762, 30 }, { 712, 2180, 2198, 762, 30 },
-            { 718, 610, 554, 164, 30 }, { 718, 346, 488, 164, 30 },
-            { 718, 134, 400, 164, 30 }, { 718, 434, 320, 164, 30 },
-            { 718, 700, 294, 164, 30 }, { 718, 2334, 2096, 164, 30 },
-            { 718, 2536, 1992, 164, 30 }, { 718, 2758, 1904, 164, 30 },
-            { 718, 2466, 1828, 164, 30 }, { 725, 839, 134, 32, 562 },
-            { 733, 2910, 1652, 32, 572 }
-        };
-        static const Plat kMangle[] = {
-            { 874, 106, 668, 2736, 30 }, { 874, 106, 132, 2736, 30 },
-            { 904, 148, 810, 890, 30 },
-            { 896, 1132, 196, 358, 92 }, { 896, 1382, 196, 358, 92 },
-            { 896, 1698, 432, 358, 92 }, { 896, 2184, 182, 358, 92 },
-            { 877, 610, 554, 164, 30 }, { 877, 1392, 342, 164, 30 },
-            { 877, 1694, 374, 164, 30 }, { 877, 1334, 552, 164, 30 },
-            { 877, 1106, 422, 164, 30 }, { 877, 2678, 412, 164, 30 },
-            { 877, 2096, 456, 164, 30 }, { 877, 2346, 550, 164, 30 },
-            { 877, 2386, 398, 164, 30 }, { 878, 2838, 340, 32, 358 }
-        };
-        static const Plat kTC[] = {
-            { 918, 106, 670, 762, 30 }, { 906, 106, 132, 762, 30 },
-            { 919, 1660, 670, 762, 30 }, { 906, 2180, 1652, 762, 30 },
-            { 906, 2180, 2198, 762, 30 }, { 919, 346, 1358, 762, 30 },
-            { 919, 904, 1358, 762, 30 }, { 919, 1669, 1357, 762, 30 },
-            { 909, 1206, 560, 164, 30 }, { 909, 1476, 412, 164, 30 },
-            { 909, 1632, 412, 164, 30 }, { 909, 1882, 280, 164, 30 },
-            { 909, 1522, 752, 164, 30 }, { 909, 1328, 852, 164, 30 },
-            { 909, 1074, 948, 164, 30 }, { 909, 1300, 1062, 164, 30 },
-            { 909, 2334, 2096, 164, 30 }, { 909, 2536, 1992, 164, 30 },
-            { 909, 2758, 1904, 164, 30 }, { 909, 2466, 1828, 164, 30 }
-        };
-        static const Plat kGF[] = {
-            { 930, 106, 668, 762, 30 }, { 930, 106, 132, 762, 30 },
-            { 930, 1146, 654, 762, 30 }, { 930, 1146, 118, 762, 30 },
-            { 930, 2194, 650, 762, 30 }, { 930, 2194, 114, 762, 30 },
-            { 930, 108, 884, 762, 30 }, { 930, 108, 1420, 762, 30 },
-            { 930, 1154, 882, 762, 30 }, { 930, 1154, 1418, 762, 30 },
-            { 933, 134, 580, 164, 30 }, { 933, 114, 1330, 164, 30 },
-            { 933, 1160, 1328, 164, 30 }, { 933, 1152, 564, 164, 30 },
-            { 729, 178, 210, 226, 128 }, { 729, 566, 352, 226, 128 },
-            { 729, 1226, 960, 226, 128 }, { 729, 1614, 1102, 226, 128 },
-            { 729, 1218, 196, 226, 128 }, { 729, 1606, 338, 226, 128 },
-            { 934, 839, 134, 32, 562 }
-        };
-        static const Plat kRWQ[] = {
-            { 930, 106, 668, 762, 30 }, { 930, 106, 132, 762, 30 },
-            { 712, 2194, 648, 762, 30 }, { 712, 2194, 112, 762, 30 },
-            { 933, 134, 580, 164, 30 },
-            { 877, 714, 1150, 164, 30 }, { 877, 132, 1194, 164, 30 },
-            { 877, 382, 1288, 164, 30 }, { 877, 422, 1136, 164, 30 },
-            { 718, 2698, 534, 164, 30 }, { 718, 2434, 468, 164, 30 },
-            { 718, 2222, 380, 164, 30 }, { 718, 2522, 300, 164, 30 },
-            { 718, 2788, 274, 164, 30 },
-            { 960, 873, 890, 762, 30 }, { 960, 102, 896, 762, 30 },
-            { 896, 220, 920, 358, 92 },
-            { 934, 839, 134, 32, 562 }, { 934, 2927, 114, 32, 562 }
-        };
-        static const Plat kMarion[] = {
-            { 968, 106, 668, 762, 30 }, { 968, 106, 132, 762, 30 },
-            { 968, 2180, 1652, 762, 30 }, { 968, 2180, 2198, 762, 30 },
-            { 972, 598, 562, 164, 30 }, { 972, 1215, 562, 164, 30 },
-            { 972, 1722, 561, 164, 30 }, { 998, 2554, 563, 164, 30 },
-            { 972, 2334, 2096, 164, 30 }, { 972, 2536, 1992, 164, 30 },
-            { 972, 2758, 1904, 164, 30 }, { 972, 2466, 1828, 164, 30 }
-        };
-        struct PlatSet { const Plat* p; int n; };
-        static const PlatSet kSets[7] = {
-            { 0, 0 }, { kBB, 17 }, { kMangle, 17 }, { kTC, 20 },
-            { kGF, 21 }, { kRWQ, 19 }, { kMarion, 12 }
-        };
-        const PlatSet& ps = kSets[mg.game];
-        for (int i = 0; i < ps.n; ++i)
-            Draw(ps.p[i].img, ox + ps.p[i].x, oy + ps.p[i].y,
-                 ps.p[i].w, ps.p[i].h, 0xFFFFFFFF);
+        const F3ArcadeInst* inst = 0;
+        int count = 0;
+        switch (mg.game) {
+            case FNaF3Game::MG_BB:       inst = kF3ArcadeBB;       count = kF3ArcadeBBCount; break;
+            case FNaF3Game::MG_MANGLE:   inst = kF3ArcadeMANGLE;   count = kF3ArcadeMANGLECount; break;
+            case FNaF3Game::MG_TOYCHICA: inst = kF3ArcadeTOYCHICA; count = kF3ArcadeTOYCHICACount; break;
+            case FNaF3Game::MG_GFREDDY:  inst = kF3ArcadeGFREDDY;  count = kF3ArcadeGFREDDYCount; break;
+            case FNaF3Game::MG_RWQ:      inst = kF3ArcadeRWQ;      count = kF3ArcadeRWQCount; break;
+            case FNaF3Game::MG_MARION:   inst = kF3ArcadeMARION;   count = kF3ArcadeMARIONCount; break;
+            default: break;
+        }
+        for (int i = 0; i < count; ++i) {
+            const F3ArcadeInst& in = inst[i];
+            if (in.img == 724 || in.img == 775) continue;   // the layer-2 plates
+            DrawNat(in.img, ox + (f32)in.x, oy + (f32)in.y, 0xFFFFFFFF);
+        }
+        // "Active 3" (724) is the layer-2 dither veil over the whole screen
+        DrawNat(724, 0.0f, 0.0f, 0xFFFFFFFF);
     }
+
+    // v2.151: the platform kit is gone — the board tiles now come from the
+    // generated dump instance list above (the old hand-made tables covered
+    // only a part of each board and a few sizes were wrong).
 
     // the balloons (after the BB minigame's balloon is taken)
     if (game.HasBB() || mg.game == FNaF3Game::MG_BB) {

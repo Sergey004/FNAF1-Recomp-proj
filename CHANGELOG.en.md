@@ -3,6 +3,22 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.151 — the FNAF3 arcade boards are the dump's boards
+
+- **The Atari minigames drew a made-up board.** The port had hand-written
+  platform tables with 12-21 entries per game and a few wrong sizes, so
+  most of the tiles were missing and the boards came out nearly black
+  (the harness frame's mean brightness was 0.2-11 against the ctfak
+  engine replay's 32-42). The board is now the dump's own instance list:
+  the nine 1024x768 page tiles (721), every "Backdrop" tile and the two
+  layer-2 plates, generated into include/FNaF3Arcade.h (38-84 instances
+  per frame) from the dump's FrameLayout tables.
+- **The page image was wrong too** — the dump's "Active 2" tiles are 721
+  in all six frames (the port drew 724 for five of them; 724 is the
+  layer-2 dither veil, which is now drawn over the board).
+- The old tables and their wrong sizes (a 32x546 tile drawn as 762x30)
+  are gone.
+
 ## v2.150 — the FNAF3 camera feeds are the dump's table
 
 - **The feeds had only two columns.** The port drew the empty picture or
