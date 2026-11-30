@@ -139,7 +139,7 @@ every game).
 | FNAF3 | the vent-map hint | 5Computers In Love | the game's dominant face (10/15) |
 | FNAF3 | the extras animatronic names | Consolas | `extra / name` (font 5) |
 | FNAF3 | the minigame titles | 5Computers In Love / LCD Solid | `Mangle` (font 8) / `GFreddy` (font 10) |
-| FNAF4 | the talk box, the ending typewriter | LCD Solid | `Cutscenes / talk box` (font 10) |
+| FNAF4 | the talk box, the ending typewriter | **Book Antiqua** | `Cutscenes / talk box` (font 10 = LCD Solid in the bank — the game shows the serif, see below) |
 | SL | "CUSTOM NIGHT" | Tw Cen MT Condensed | `Custom menu / String 2` (font 6) |
 | SL | the custom-menu rows, the final encounter, the machine readouts | Terminal | `Custom menu / night title`, `Final Encounter / String` (font 4) |
 | SL | the title/extras/credits, the parts-service captions | Tahoma | `credits / String` (font 2) |
@@ -156,6 +156,37 @@ Two faces the games ask for are **not** in the atlas, with a substitute:
 |---|---|---|
 | Fixedsys | Terminal | SL's `custom level` object asks for Fixedsys; the atlas carries the Terminal raster face (the same 8 px machine grid) |
 | Systemo Linotypeull | Times New Roman | FNAF World's broken font name — the runtime cannot resolve it either, so the version string falls back to the title screen's other face |
+
+### v2.154: FNAF4's cutscene text — Book Antiqua, not LCD Solid
+
+The FNAF4 font bank (dumped with `CTFAK_DUMP_FONTS=1` on
+`FiveNightsatFreddys4.exe`) has 11 entries:
+
+| item | face | height | weight |
+|---|---|---|---|
+| 0 | Edwardian Script ITC | 64 | regular |
+| 1 | Castellar | 24 | bold |
+| 2 | **Book Antiqua** | 27 | regular |
+| 3 | **Book Antiqua** | 48 | regular |
+| 4 | Tahoma | 29 | regular |
+| 5 | Wasco Sans | 27 | bold |
+| 6 | Castellar | 21 | regular |
+| 7 | Tahoma | 16 | regular |
+| 8 | Times New Roman | 35 | bold |
+| 9 | Book Antiqua | 24 | bold |
+| 10 | LCD Solid | 32 | bold |
+
+The cutscenes' and the ending's `talk box` Text object asks for **item 10
+= LCD Solid** — a free pixel font the author had installed on his PC.
+The game itself shows a serif there (**Book Antiqua Regular**, the user
+checked the running game), so the port uses Book Antiqua and the
+difference is labeled as a deviation in `FNaF4Render.cpp`.
+
+Two FNAF4 texts are still open: the **extras** menu's animatronic names
+(`String 2`, "Nightmare Freddy" …, font 5 = **Wasco Sans**, at (586,34))
+are not drawn at all, and **Wasco Sans** is not in the atlas (it needs
+the Windows original on the build machine).
+
 
 ### The Terminal face
 

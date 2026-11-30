@@ -3,6 +3,26 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.154 — the FNAF4 cutscene text is Book Antiqua Regular
+
+- **The cutscene dialogue now uses Book Antiqua** (and the ending's
+  typewriter with it). The dump's "talk box" Text object asks for the
+  font bank's item 10 = **LCD Solid** (h=-32, bold) — but LCD Solid is a
+  free PC pixel font the author had on his machine, and the game shows a
+  serif: **Book Antiqua Regular** (the bank's regular Book Antiqua
+  entries are items 2/3, h=-27/-48; the user checked the running game).
+  Labeled as a deviation from the dump's font index in the renderer.
+- The FNAF4 font bank (dumped with `CTFAK_DUMP_FONTS=1`):
+  0 Edwardian Script ITC, 1 Castellar, 2/3 Book Antiqua, 4 Tahoma,
+  5 Wasco Sans, 6 Castellar, 7 Tahoma, 8 Times New Roman, 9 Book Antiqua
+  (bold), 10 LCD Solid.
+- Found while checking the fonts: the FNAF4 **extras** menu never drew
+  the animatronic names — the dump's "String 2" object shows them
+  ("Nightmare Freddy", "Nightmare Bonnie", ...) in **Wasco Sans**
+  (font 5) at (586,34), and the port draws only the backdrop there.
+  Wasco Sans is not in the font atlas yet (it needs the Windows
+  original on the build machine), so that one is still open.
+
 ## v2.153 — the FNAF4 cutscene world is the dump's world
 
 - **The house was missing from the cutscenes.** The "Cutscenes" frame

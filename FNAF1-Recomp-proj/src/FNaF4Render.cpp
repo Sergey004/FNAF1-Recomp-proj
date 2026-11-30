@@ -560,8 +560,15 @@ void FNaF4Render::RenderCutscene(const FNaF4Game& game) {
     // on the console is the game's serif; the stub shows its own).
     Draw(1083, 106.0f, 66.0f, 812.0f, 158.0f, 0xFFFFFFFF);
     if (m_text && cs.lineCount > 0) {
-        // v2.138: the dump's "talk box" Text object asks for LCD Solid
-        FaceScope fs(m_text, FontFace::LcdSolid);
+        // v2.154: the cutscene dialogue is Book Antiqua Regular. The dump's
+        // "talk box" Text object asks for the bank's item 10 = "LCD Solid"
+        // (h=-32, bold) — but LCD Solid is a free PC pixel font the author
+        // used on his machine; the game's own cutscene text is the serif
+        // Book Antiqua Regular (the user checked the running game), and
+        // the bank's regular Book Antiqua entries (items 2/3, h=-27/-48)
+        // are the faces the game asks for elsewhere. Labeled deviation
+        // from the dump's font index.
+        FaceScope fs(m_text, FontFace::BookAntiqua);
         const char* line = Fnaf4CsLineText(cs.curLine);
         if (line)
             m_text->DrawText(150, 110, line, Fnaf4CsLineColor(cs.curLine));
@@ -595,8 +602,11 @@ void FNaF4Render::RenderEnding(const FNaF4Game& game) {
     DrawNat(1169, 780.0f, 540.0f, 0xFFFFFFFF);
     Draw(1083, 140.0f, 100.0f, 812.0f, 158.0f, 0xFFFFFFFF);
     if (m_text) {
-        // v2.138: the ending's "talk box" object asks for LCD Solid too
-        FaceScope fs(m_text, FontFace::LcdSolid);
+        // v2.154: the ending's "talk box" is the same object as the
+        // cutscene's (the dump's frame 13, font 10 = "LCD Solid"), and the
+        // game shows the same serif — Book Antiqua Regular (labeled
+        // deviation, see the cutscene's note).
+        FaceScope fs(m_text, FontFace::BookAntiqua);
         const i32 row = game.GetEndLine();
         const char* line = Fnaf4EndLineText(row);
         if (line) {
