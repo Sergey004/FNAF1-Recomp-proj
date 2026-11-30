@@ -101,9 +101,14 @@ that camera); the LAST matching group wins:
 | 10 | 25 | 40 | 34 | the shadow Freddy: 60 |
 | 11-15 (the vents) | 45/46/47/48/49 | 50/51/52/53/54 | — | — |
 
-The conditions:
+The three columns are three variants of the SAME room picture (every cell is
+825x650): the "Springtrap" one differs from the empty one by the figure
+standing in the room (for cam 01 the difference is the blob in the upper
+middle right of the image), the "pic random" one is a third variant (a
+different lighting / a glitch of the same room). The nearest neighbour of
+every feed image is one of its own camera's variants.
 
-* **"you in" == "mon in"** — the player is looking at the camera the
+The conditions:* **"you in" == "mon in"** — the player is looking at the camera the
   Springtrap is in ("you in" = the selected camera, counter 187;
   "mon in" = the camera the `dhfgh` sprite overlaps, counter 188). Then
   the feed shows the "pic random" picture when the `pic random` counter is
