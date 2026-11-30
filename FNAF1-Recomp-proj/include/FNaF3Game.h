@@ -338,6 +338,10 @@ public:
     bool   ConsumeSaveDirty() { const bool d = m_saveDirty; m_saveDirty = false; return d; }
 
     // feed image table (dump "camera screen" act #17 values): empty/Springtrap
+    // v2.150: the dump's camera-feed table — the 'camera screen' object's
+    // animation sequence for the given camera (the groups g90-g138 and
+    // g402-g411). FeedImg() was the old two-column guess.
+    i32 FeedSeq(i32 cam) const;
     static i32 FeedImg(i32 cam, bool springtrap);
     // v2.106: the animation sequence -> its first cell (the dump's
     // 'camera screen' object); 0 = no view.
@@ -403,6 +407,16 @@ private:
     bool   m_bigScare;       // GOT YOU 2 while monitor up
     f32    m_picT;           // pic random re-roll (10 s)
     i32    m_picRandom;      // 0/1 fork at rooms 05/02
+    // v2.150: the dump's camera-feed table (g90-g138 + g402-g411):
+    //   m_camAlt7  — the per-cam "Springtrap in the feed" dice (g350/351:
+    //     0 while not hallucinating, Random(3) per frame while it is)
+    //   m_cupcakeAlt1/2 — the "cupcake small" rolls (g621): 1..100 and
+    //     1..10000 (the cam-04 feed's two cupcake pictures)
+    //   m_shadowFeed — the shadow Freddy's cam-feed roll (g621, alt[1])
+    i32    m_camAlt7[10];
+    i32    m_cupcakeAlt1;
+    i32    m_cupcakeAlt2;
+    bool   m_shadowFeed;
 
     // cameras / monitor
     i32    m_viewing;        // 0 office, 2 monitor

@@ -225,6 +225,11 @@ void FNaF3Game::InitNightState() {
     m_bigScare = false;
     m_picRandom = rand() % 2;
     m_picT = 0.0f;
+    // v2.150: the frame-start rolls (g350/351, g621)
+    for (i32 i = 0; i < 10; ++i) m_camAlt7[i] = 0;
+    m_cupcakeAlt1 = 0;
+    m_cupcakeAlt2 = 0;
+    m_shadowFeed = false;
 
     m_viewing = 0;
     m_youIn = 1;
@@ -287,6 +292,70 @@ i32 FNaF3Game::FeedImg(i32 cam, bool springtrap) {
     static const i32 kSt[16]    = { 0, 30, 43, 36, 37, 44, 41, 42, 38, 39, 40, 50, 51, 52, 53, 54 };
     if (cam < 1 || cam > 15) return 0;
     return springtrap ? kSt[cam] : kEmpty[cam];
+}
+
+// v2.150: the dump's camera-feed table, group by group.
+// (RoomToCam is defined below — the Springtrap's camera from its room.)
+static i32 RoomToCam(i32 r);
+
+// The 'camera screen' object's animation sequence for the viewed camera is
+// picked by these groups (the LAST matching group wins, as in CTF):
+//   room cams 01..10 (g90-g138):
+//     - the cam's alterable[0] == 1 (the player is on that cam)
+//     - "you in" (the cam the player selected) vs "mon in" (the cam the
+//       Springtrap is in): EQUAL -> the "pic random" column
+//     - the cam's alterable[7]: 1 -> the Springtrap picture. The dice are
+//       rolled per frame: 0 while not hallucinating (g350), Random(3)
+//       while hallucinating (g351) -> the Springtrap flickers on a third
+//       of the cameras
+//     - the specials: the shadow Freddy (cams 02/10, the alt[1] roll of
+//       g621), the cupcake small (cam 04: the alt[1] roll -> 58, alt[2]
+//       -> 59) and mangle (cam 04, the counter == 2 -> 55), chica (cam
+//       07 -> 57), the puppet (cam 08 -> 56)
+//   the vents 11..15 (g402-g411): the empty picture, or the monster one
+//   when "you in" == "mon in"
+// The group order matters: the pic-random groups come after the Springtrap
+// ones, and the cupcake/chica/puppet specials come after those.
+i32 FNaF3Game::FeedSeq(i32 cam) const {
+    if (cam < 1 || cam > 15) return 0;
+    static const i32 kEmpty[10] = { 17, 14, 15, 16, 21, 12, 13, 23, 24, 25 };
+    static const i32 kSt[10]    = { 30, 43, 36, 37, 44, 41, 42, 38, 39, 40 };
+    static const i32 kPic[10]   = {  0, 35, 28, 29, 27, 26, 31, 32, 33, 34 };
+    const i32 k = cam - 1;
+    // "mon in" — the camera the Springtrap is in (0 = none)
+    const i32 monIn = RoomToCam(m_stRoom);
+    const bool sameRoom = (monIn == cam);
+
+    if (cam >= 11) {
+        // the vents: the empty picture, or the monster one
+        static const i32 kVent[5]    = { 45, 46, 47, 48, 49 };
+        static const i32 kVentMon[5] = { 50, 51, 52, 53, 54 };
+        const i32 v = cam - 11;
+        return sameRoom ? kVentMon[v] : kVent[v];
+    }
+
+    // ---- the specials (the last groups of their camera) ----
+    if (cam == 4) {
+        if (m_cupcakeAlt1 == 1) return 58;      // g116: the cupcake small
+        if (m_cupcakeAlt2 == 1) return 59;      // g117: the rare cupcake
+        if (m_phMangle == 2)   return 55;      // g118: mangle
+    }
+    if (cam == 7 && m_phChica == 2)  return 57; // g106: chica
+    if (cam == 8 && m_phPuppet == 2) return 56; // g129: the puppet
+
+    // ---- "you in" == "mon in": the random picture ----
+    if (sameRoom) {
+        if (kPic[k] && m_picRandom == 0) return kPic[k];
+        return kSt[k];                          // the pic random counter == 1
+    }
+    // ---- the Springtrap picture (the per-cam dice) ----
+    if (m_camAlt7[k] == 1) return kSt[k];
+    // ---- the shadow Freddy (cams 02/10) ----
+    if (m_shadowFeed) {
+        if (cam == 2)  return 61;
+        if (cam == 10) return 60;
+    }
+    return kEmpty[k];
 }
 
 // v2.106: sequence -> the first animation cell (the dump's 'camera screen'
@@ -530,6 +599,21 @@ void FNaF3Game::TickOffice(f32 dt, const FNaF3Inputs& in) {
     // the cam-08 BB double-click window (v2.91)
     if (m_bbTapT > 0.0f) m_bbTapT -= dt;
 
+    // ---- v2.150: the frame-start rolls of the camera feeds ----
+    // g350/g351: the per-cam dice — 0 while the player is not
+    // hallucinating, Random(3) per frame while it is (so the Springtrap
+    // flickers on a third of the cameras).
+    for (i32 i = 0; i < 10; ++i)
+        m_camAlt7[i] = m_hallucinating ? (rand() % 3) : 0;
+    // g621: the shadow Freddy's cam-feed roll (1 in 10000) and the
+    // "cupcake small" rolls (1 in 100 and 1 in 10000) — the dump rolls
+    // them on the office frame, so not during the minigames.
+    if (m_viewing == 0 || m_viewing == 2) {
+        m_shadowFeed  = (((rand() % 10000) + 1) == 1);
+        m_cupcakeAlt1 =  (rand() % 100) + 1;
+        m_cupcakeAlt2 =  (rand() % 10000) + 1;
+    }
+
     // ---- office pan (dump scroll moves +-8/frame = 480 px/s) ----
     if (m_viewing == 0 && m_gotYou == 0)
         m_pan += in.lookDir * 480.0f * dt;
@@ -723,7 +807,13 @@ void FNaF3Game::TickSpringtrap(f32 dt) {
 
     // pic random re-roll (g341-342): every 10 s
     m_picT += dt;
-    if (m_picT >= 10.0f) { m_picT = 0.0f; m_picRandom = rand() % 2; }
+    // v2.150: g341 re-rolls the "pic random" counter every 10 s, but only
+    // while the player is NOT looking at the Springtrap's own camera
+    // ("you in" != "mon in") — the feed must not flicker under the player.
+    if (m_picT >= 10.0f) {
+        m_picT = 0.0f;
+        if (RoomToCam(m_stRoom) != m_youIn) m_picRandom = rand() % 2;
+    }
 
     // aggressive drivers: vent broken (g299), frozen (g607), the 5 s roll
     // (g516), the 15 s reset (g145)

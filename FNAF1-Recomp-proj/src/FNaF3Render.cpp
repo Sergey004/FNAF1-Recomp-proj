@@ -543,8 +543,14 @@ void FNaF3Render::RenderMonitor(const FNaF3Game& game, f32 time) {
     // cell: the camera views are 825x650 and fill the screen area, the two
     // tiny overlays (seq 20/22) sit centred on it.
     {
-        const bool stHere = game.SpringtrapOnCam(cam);
-        const i32 seq = FNaF3Game::FeedImg(cam, stHere);
+        // v2.150: the feed is the dump's 'camera screen' sequence for the
+        // viewed camera — the groups g90-g138 + g402-g411 pick it (the
+        // Springtrap column, the "pic random" column when the player looks
+        // at the Springtrap's own camera, the shadow Freddy, the cupcake
+        // small, mangle / chica / the puppet). The old build had only two
+        // columns and picked the Springtrap one by the room the monster
+        // was in.
+        const i32 seq = game.FeedSeq(cam);
         const i32 cell = FNaF3Game::ScreenCell(seq);
         if (cell > 0) {
             char pname[32];

@@ -3,6 +3,32 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.150 — the FNAF3 camera feeds are the dump's table
+
+- **The feeds had only two columns.** The port drew the empty picture or
+  the Springtrap one, picking it by the room the monster was in. The dump
+  picks the `camera screen` object's animation sequence group by group
+  (g90-g138 + g402-g411), and there are five more cases:
+  - **the "pic random" column** — when the player looks at the camera the
+    Springtrap is in ("you in" == "mon in"), the feed shows a random
+    picture (cams 02-10: the sequences 35/28/29/27/26/31/32/33/34) or
+    the Springtrap one, depending on the `pic random` counter (which is
+    re-rolled every 10 s, but only while the player is NOT looking at
+    the Springtrap's camera);
+  - **the per-camera dice** — the camera objects' alterable[7] is rolled
+    every frame: 0 for all the cameras while not hallucinating (g350),
+    `Random(3)` while hallucinating (g351) — so during the vent-error
+    hallucination the Springtrap flickers on a third of the cameras;
+  - **the shadow Freddy** on cams 02/10 (the sequences 61/60, the 1-in-
+    10000 roll of g621);
+  - **the cupcake small** on cam 04 (the sequences 58/59 — the 1-in-100
+    and 1-in-10000 rolls of g621) and **mangle** there (55);
+  - **chica** on cam 07 (57) and **the puppet** on cam 08 (56).
+- The group's order matters and is kept: the pic-random groups come
+  after the Springtrap ones, and the cupcake/chica/puppet specials after
+  those.
+- The new layer/frame map for FNAF3 is in docs/FNAF3_LAYERS.md.
+
 ## v2.149 — the 8-bit games' rooms and CRT are the dump's
 
 - **The CRT overlay ran 20x too slow.** The CTF timers are milliseconds
