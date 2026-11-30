@@ -187,6 +187,13 @@ Two FNAF4 texts are still open: the **extras** menu's animatronic names
 are not drawn at all, and **Wasco Sans** is not in the atlas (it needs
 the Windows original on the build machine).
 
+Checked the other banks for the same trap: the only other visible text
+that asks for **LCD Solid** is FNAF3's `stage01` (the GFreddy/RWQ
+minigame title, font 10) — and it sits at (-104,-409), off-screen, so it
+never shows. Every other visible text asks for a face the console has
+(5Computers In Love, OCR A, Consolas, Tahoma, Castellar, Book Antiqua),
+which is why the pixel faces in the atlas are correct there.
+
 
 ### The Terminal face
 
