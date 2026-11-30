@@ -222,7 +222,8 @@ void FNaF3Render::RenderNightStart(i32 night, f32 t) {
     // frame 2 "what day" — the FULL composition per the layout (v2.71, the
     // port used to draw only the plate and the card read "not centered"):
     // the fullscreen "blip flash" bands (objInfo 53, frames [869,863,871,
-    // 865,866,867,868] ~30 fps), then the two "fade line" bars (img 1126,
+    // 865,866,867,868] at speed 75 -> 45 fps at 60 Hz), then the two "fade
+    // line" bars (img 1126,
     // 1024x30 at (0,319) and (0,391)), then the per-night plate ON TOP
     // (Active 55: dirs 0,12..17 -> imgs 1098,837,838,842,843,844,430 = night
     // 1..7 like the act #17 block, 201x104 hotspot-centered at (512,374) ->
@@ -233,7 +234,7 @@ void FNaF3Render::RenderNightStart(i32 night, f32 t) {
     // own replay draws it slivered; we follow the shipped visual and say so).
     static const i32 kBlip[7] = { 869, 863, 871, 865, 866, 867, 868 };
     static const i32 kPlate[7] = { 1098, 837, 838, 842, 843, 844, 430 };
-    Draw(kBlip[((int)(t * 30.0f)) % 7], 0.0f, 0.0f, 1024.0f, 768.0f, 0xFFFFFFFF);
+    Draw(kBlip[((int)(t * 45.0f)) % 7], 0.0f, 0.0f, 1024.0f, 768.0f, 0xFFFFFFFF);
     DrawNat(1126, 0.0f, 319.0f, 0xFFFFFFFF);
     DrawNat(1126, 0.0f, 391.0f, 0xFFFFFFFF);
     const i32 img = kPlate[night < 1 ? 0 : (night > 7 ? 6 : night - 1)];
@@ -243,14 +244,13 @@ void FNaF3Render::RenderNightStart(i32 night, f32 t) {
 }
 
 void FNaF3Render::RenderStatic6() {
-    // the nightmare-win hold: the dump's HUD strip spells "6 AM" —
-    // digit '6' = img 306 of the [318,195,247,248,249,250,306,310,311,312,
-    // 313,314,315,316] strip (alphabet 0-9-+.e) + the "AM" art img 246.
-    if (m_batch) Draw(StaticFrame(0.0f), 0.0f, 0.0f, 1024.0f, 768.0f, 0xFFFFFFFF);
-    DrawNat(306, 560.0f, 330.0f, 0xFFFFFFFF);
-    DrawNat(246, 590.0f, 330.0f, 0xFFFFFFFF);
-
-    DrawBars();          // v2.104: the 4:3 pillarbox bars
+    // v2.151: the dump's frame 4 "static" is the DEATH screen (the jumpscare
+    // -> frame 4 -> frame 6 "gameover" after 5 s), and its content is just
+    // the static cycle + the white flash — the old build drew a "6 AM"
+    // caption out of images (306/246) that NO FNAF3 object uses (they are
+    // leftovers in the image bank). The real renderer is RenderStaticDeath;
+    // this stays as the same screen for the harness.
+    RenderStaticDeath();
 }
 
 void FNaF3Render::RenderNextDay(i32 night) {
@@ -791,13 +791,17 @@ void FNaF3Render::RenderWait() {
     DrawBars();          // v2.104: the 4:3 pillarbox bars
 }
 
-void FNaF3Render::RenderStaticDeath() {
-    // frame 4: the static cycle + the white flash (img 272) flicker
+void FNaF3Render::RenderStaticDeath(f32 time) {
+    // frame 4 "static": the static cycle (the dump's "Active" object,
+    // imgs [37,620,33,34,35,36] at speed 99 -> ~59 fps) + the white flash
+    // (img 272).
+    // v2.151: the flash's ink in the dump is set to its own X position (0)
+    // at the level start, which makes it transparent — the ctfak replay
+    // shows it white because the replay does not run the level-start
+    // event. The port keeps a soft 31% flicker as a DEVIATION (labeled).
     if (m_batch) {
-        Draw(StaticFrame((f32)((int)(m_pak ? 0 : 0))), 0.0f, 0.0f, 1024.0f, 768.0f, 0xFFFFFFFF);
-        static f32 s_t = 0.0f;
-        s_t += 1.0f / 60.0f;
-        const int f = (int)(s_t * 12.0f) % 10;
+        Draw(StaticFrame(time), 0.0f, 0.0f, 1024.0f, 768.0f, 0xFFFFFFFF);
+        const int f = (int)(time * 12.0f) % 10;
         if (f < 4) Draw(272, 0.0f, 0.0f, 1024.0f, 768.0f, 0x50FFFFFF);
     }
 
@@ -897,14 +901,16 @@ void FNaF3Render::RenderCutscene(const FNaF3Game& game, f32 time) {
         const int simg = kSuit[cs.suitStage < 6 ? cs.suitStage : 6];
         Draw(simg, 700.0f, 300.0f, 222.0f, 220.0f, 0xFFFFFFFF);
         if (cs.suitStage >= 1 && cs.suitStage < 6) {
-            // the Purple Guy bolting for the suit (img 458/460 run cells)
-            const int run = ((int)(time * 10.0f) % 2) ? 458 : 460;
+            // the Purple Guy bolting for the suit (the dump's "man run"
+            // = imgs 458/460 at speed 20 -> 12 fps at 60 Hz)
+            const int run = ((int)(time * 12.0f) % 2) ? 458 : 460;
             f32 rx = cs.patrolX;
             if (cs.suitStage >= 1) rx = 100.0f + 800.0f * (cs.suitT / 100.0f);
             Draw(run, rx, 480.0f, 200.0f, 230.0f, 0xFFFFFFFF);
         } else if (!cs.finaleOn || cs.suitStage == 0) {
-            // the patrol (img 453/455 by leg)
-            const int p = ((int)(time * 10.0f) % 2) ? 453 : 455;
+            // the patrol (the dump's "man" = imgs 453/454 at speed 20
+            // -> 12 fps at 60 Hz)
+            const int p = ((int)(time * 12.0f) % 2) ? 453 : 454;
             Draw(p, cs.patrolX, 480.0f, 200.0f, 230.0f, 0xFFFFFFFF);
         }
     } else if (cs.scene < 5) {
@@ -919,16 +925,18 @@ void FNaF3Render::RenderCutscene(const FNaF3Game& game, f32 time) {
             if (i == 2) { sy = 640.0f - cs.shadowX[i]; }
             Draw(kSh[i][s], sx, sy, 200.0f, 200.0f, 0x90FFFFFF);
         }
-        // the Purple Guy hunting (img 382/383 @10)
+        // the Purple Guy hunting (the dump's "man 1" = imgs 382/383 at
+        // speed 10 -> 6 fps at 60 Hz)
         if (cs.manStage >= 1) {
-            const int m = ((int)(time * 10.0f) % 2) ? 382 : 383;
+            const int m = ((int)(time * 6.0f) % 2) ? 382 : 383;
             Draw(m, cs.manX, cs.manY, 200.0f, 230.0f, 0xFFFFFFFF);
         }
-        // the take-apart + the parts of this scene
+        // the take-apart + the parts of this scene ("take apart" =
+        // imgs 386/400 at speed 10 -> 6 fps)
         if (cs.manStage == 2) {
             static const int kParts[5] = { 0, 401, 410, 420, 452 };
             const int kTake[2] = { 386, 400 };
-            Draw(kTake[(int)(time * 10.0f) % 2], cs.px - 91.0f, cs.py - 101.0f,
+            Draw(kTake[(int)(time * 6.0f) % 2], cs.px - 91.0f, cs.py - 101.0f,
                  200.0f, 230.0f, 0xFFFFFFFF);
             Draw(kParts[cs.scene], cs.px - 145.0f, cs.py - 60.0f, 348.0f, 107.0f,
                  0xFFFFFFFF);
@@ -939,7 +947,9 @@ void FNaF3Render::RenderCutscene(const FNaF3Game& game, f32 time) {
     // 5 = the ghost child), 20x230 like the dump hot boxes
     if (cs.manStage < 2 && !(cs.finaleOn)) {
         int img = 21;
-        const int leg = ((int)(time * 4.0f) % 2);
+        // the walk pairs (the dump's "chica walk"/"bonnie walk"/"child"/
+        // "foxy walk" = speed 5 -> 3 fps at 60 Hz)
+        const int leg = ((int)(time * 3.0f) % 2);
         if (cs.scene == 2) img = leg ? 402 : 403;
         if (cs.scene == 3) img = leg ? 412 : 413;
         if (cs.scene == 4) img = leg ? 444 : 445;
@@ -990,6 +1000,10 @@ void FNaF3Render::RenderMinigame(const FNaF3Game& game, f32 time) {
         for (int i = 0; i < count; ++i) {
             const F3ArcadeInst& in = inst[i];
             if (in.img == 724 || in.img == 775) continue;   // the layer-2 plates
+            // the page tiles (721) are "VisibleAtStart = false" in the dump
+            // and nothing ever shows them — the board's black comes from
+            // the frame's background
+            if (in.img == 721) continue;
             DrawNat(in.img, ox + (f32)in.x, oy + (f32)in.y, 0xFFFFFFFF);
         }
         // "Active 3" (724) is the layer-2 dither veil over the whole screen

@@ -443,7 +443,7 @@ void FNaF3Module::Render() {
             else                          m_render.RenderOffice(m_game, m_time);
             if (m_game.GetScareTimer() > 0.0f) m_render.DrawAttack(m_game);
             break;
-        case FNaF3Game::SCR_STATIC6:    m_render.RenderStaticDeath(); break;
+        case FNaF3Game::SCR_STATIC6:    m_render.RenderStaticDeath(m_time); break;
         case FNaF3Game::SCR_NEXTDAY:    m_render.RenderNextDay(m_game.GetNight()); break;
         // v2.62: the dump's end screens
         case FNaF3Game::SCR_AD:         m_render.RenderAd(); break;

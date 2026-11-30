@@ -43,7 +43,7 @@ public:
 
     // v2.63: the new flow screens + the minigames/cutscenes/extras
     void RenderWait();                           // frame 7: the 100 ms black
-    void RenderStaticDeath();                    // frame 4: the death static
+    void RenderStaticDeath(f32 time = 0.0f);          // frame 4: the death static
     void RenderGameOver();                       // frame 6
     void RenderDemoEnd();                        // v2.91: frame 15 (img 46)
     void RenderRare(i32 id);                     // frames 12/13/14 (225/228/252)

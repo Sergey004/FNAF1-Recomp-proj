@@ -3,6 +3,32 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.152 — the FNAF3 frame audit
+
+- **The animation rates were off in several places.** CTF's speed is
+  `speed x 0.6` fps at 60 Hz: the night card's blip flash runs at 45 fps
+  (not 30), the cutscene's "man"/"man run" at 12 (not 10), the "man 1" and
+  "take apart" at 6 (not 10), the walk pairs at 3 (not 4), and the patrol's
+  second cell is 454 (the port drew 455, which is not in the dump).
+- **The death screen's static was frozen** — `RenderStaticDeath` passed a
+  hard-coded 0 to the static cycle, so the 6-frame cycle never moved. The
+  module now passes the frame time.
+- **The "6 AM" caption was invented** — the old `RenderStatic6` drew the
+  digit 306 and the "AM" art 246, which NO FNAF3 object uses (they are
+  leftovers in the image bank). The dump's frame 4 is the death screen
+  (the static + the white flash); the renderer now draws that.
+- **The page tiles are hidden in the dump** — the `Active 2` tiles (721)
+  are `VisibleAtStart = false` and nothing ever shows them, so the port
+  skips them; the `Active 3` veil (724) is drawn over the board and the
+  `Active 5` win plate (775) only when the win counter is 1.
+- **The frame audit against the ctfak replays** (every frame compared by
+  brightness and structure, with the pillarbox cropped): the ad, the next
+  day, all three ends, the three rare screens, the wait and the demo end
+  match the engine within 1/255; the cutscene, the title, the office and
+  the extras are close; the rest are explained by the replay drawing the
+  objects the dump marks hidden (the win plate) and by the animation
+  frame the capture happened to land on.
+
 ## v2.151 — the FNAF3 arcade boards are the dump's boards
 
 - **The Atari minigames drew a made-up board.** The port had hand-written

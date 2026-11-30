@@ -169,9 +169,47 @@ Every minigame frame is 3072x2304 with three layers:
 * **L2** — the frame's own HUD: `Active 3` (the score plate) and
   `Active 5` (the overlay), plus the `blip flash` in Mangle.
 
+The board's static art is the dump's own instance list, generated into
+`include/FNaF3Arcade.h` (38-84 instances per frame, in the dump's draw
+order). Two of the three furniture objects are **not** visible:
+
+| object | image | visible? |
+|---|---|---|
+| `Active 2` (the 3x3 page tiles) | 721 | `VisibleAtStart = false` and nothing ever shows it — the board's black is the frame's background |
+| `Active 3` (the dither veil) | 724 | visible — it is the CRT grain over the board |
+| `Active 5` (the win plate) | 775 | `VisibleAtStart = false`; group 23 shows it when the `win` counter is 1 |
+
+(The ctfak frame replay draws the hidden ones anyway, so the replay shows
+the win plate over the top-left tile — that is a replay artifact, not the
+game.)
+
 The port renders them with its own grid (`FNaF3Game::m_mg`), the same
 approach as the FNAF2 8-bit games; the dump's `Backdrop` objects are the
 tile art and the port's tables follow their positions.
+
+## The animation rates
+
+CTF's animation speed is `speed x 0.6` frames per second at 60 Hz. The
+frames that use a different rate than the port had:
+
+| object | frames | speed | fps |
+|---|---|---|---|
+| the title/night-card "blip flash" | 869,863,871,865,866,867,868 | 75 | 45 |
+| the cutscene's "man" | 453,454 | 20 | 12 |
+| the cutscene's "man run" | 458,460 | 20 | 12 |
+| the cutscene's "man 1" | 382,383 | 10 | 6 |
+| the cutscene's "take apart" | 386,400 | 10 | 6 |
+| the cutscene's walk pairs | 402/403, 412/413, 421/422, 444/445 | 5 | 3 |
+| the static cycle | 37,620,33,34,35,36 | 99 | ~59 |
+
+## Frame 4 "static" (the death screen)
+
+The jumpscare -> frame 4 (5 s, the `stare` sound) -> frame 6 "gameover".
+The frame holds the static cycle and the white flash (272). The flash's
+ink is set to its own X position (0 = transparent) by the level-start
+group, so in the game it is invisible; the ctfak replay does not run that
+event and shows a white screen. The port keeps a soft 31% flicker as a
+labeled deviation.
 
 ## The cutscenes (frame 16)
 
