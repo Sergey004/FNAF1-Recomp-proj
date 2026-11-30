@@ -71,6 +71,16 @@ danger counters, the Freddy counter up), 1000 (the character state
 machines), 2000/3000/4000/5000/10000 (the movement windows), 60000 (the
 hour).
 
+**Open item:** the zone tiles (`living room left/center/right`, `kitchen`,
+`left/right hall far/near` = img 58, `in closet` / `on bed` = img 284) are
+Active objects that are `VisibleAtStart = false`; the events only drive
+their alterables (the kitchen's alt[2]/[3]/[4] switch its light with the
+`follow` state and which hall you are looking at) and the only show event
+is the extras' "house map" flag (g464). Whether the runtime shows them
+through the alterables (a CTF "alterable as animation frame" setup) or
+keeps them as invisible markers could not be settled from the dump, and
+the engine's renders are black — so the port does not draw them yet.
+
 ## The cutscenes (frame 12, 5120x3840)
 
 * **L0 (24)** — the far background: the six `Backdrop 18` pieces, the
