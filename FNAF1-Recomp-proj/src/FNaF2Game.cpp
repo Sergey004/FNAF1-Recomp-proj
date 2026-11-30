@@ -1758,45 +1758,108 @@ void FNaF2Game::StartMinigame(i32 which) {
 }
 
 void FNaF2Game::MgCrt(f32 dt) {
-    // v2.146: the dump's CRT overlay timers (the scanline strips that sit
+    // v2.146/v2.149: the dump's CRT overlay (the scanline strips that sit
     // on the frame's top layer and jump between the "blip line"/"blip spot"
-    // markers, their ink re-rolled on the frame's own timers):
-    //   frame 19 (SAVETHEM): G37 re-rolls every 5 s — "scanline" 200 +
-    //     Random(100), "scanline 2/3" 225 + Random(25); G36 jumps
-    //     "scanline 3" to one of the 19 blip spots every 10 s
-    //     (y = 39 + 42*k).
-    //   frames 23-25: G22 re-rolls every 10 s (200 + Random(70)); G24
-    //     jumps "scanline" every 6 s and G23 "scanline 2" every 10 s to
-    //     one of the 9 blip lines (y = 42 + 82*k).
+    // markers, their ink re-rolled on the frame's own timers).
+    //
+    // v2.149: the timers are the dump's RAW MILLISECONDS. The ctfak
+    // "(~Xs)" annotation divides by 50, so the old build's seconds were
+    // 20x too slow (see docs/TIMERS_CFT.md):
+    //   frame 19 (SAVETHEM): G37 re-rolls every 250 ms — "scanline" 200 +
+    //     Random(100) -> 200..299, "scanline 2/3" 225 + Random(25) ->
+    //     225..249; G38 re-rolls the "Active 2" veil (225 + Random(50))
+    //     every 100 ms; G36 jumps "scanline 3" to one of the 19 blip
+    //     spots (y = 39 + 42*k) every 500 ms.
+    //   frames 23-25: G22/G12 re-roll every 500 ms — "scanline"/"scanline
+    //     2" 200 + Random(70) -> 200..269, the "Active 2" veil 225 +
+    //     Random(70) -> 225..294; G24/G14 jumps "scanline" every 300 ms
+    //     and G23/G13 "scanline 2" every 500 ms to one of the 9 blip
+    //     lines (y = 42 + 82*k).
+    //   the catch fade ("start fading" = 1): G25 ticks the two dark
+    //     bands' alterable[0] every 1000 ms; G26/G16 moves "scanline 3"
+    //     every 500/260 ms; G27/G17 "scanline 4" every 400 ms (once
+    //     alterable[0] > 5); G28/G18 "scanline 5" every 240/600 ms (once
+    //     alterable[0] > 7); G29 freezes them when alterable[0] > 10.
     const bool save = (m_mg.game == 1);
-    const f32 inkEvery = save ? 5.0f : 10.0f;
-    m_mg.crtT += dt;
-    while (m_mg.crtT >= inkEvery) {
-        m_mg.crtT -= inkEvery;
-        if (save) {
-            m_mg.crtInkA = 200 + (u32)(rand() % 101);   // G37
-            m_mg.crtInkB = 225 + (u32)(rand() % 26);    // G37
-        } else {
-            m_mg.crtInkA = 200 + (u32)(rand() % 71);    // G22
-            m_mg.crtInkB = 225 + (u32)(rand() % 71);    // G22 (Active 2)
-        }
-    }
     if (save) {
+        m_mg.crtT += dt;
+        while (m_mg.crtT >= 0.25f) {        // G37
+            m_mg.crtT -= 0.25f;
+            m_mg.crtInkA = 200 + (u32)(rand() % 100);  // 200 + R(100)
+            m_mg.crtInkB = 225 + (u32)(rand() % 25);   // 225 + R(25)
+            m_mg.crtInkD = 225 + (u32)(rand() % 25);   // 225 + R(25)
+        }
+        m_mg.crtNoiseT += dt;
+        while (m_mg.crtNoiseT >= 0.1f) {     // G38
+            m_mg.crtNoiseT -= 0.1f;
+            m_mg.crtInkC = 225 + (u32)(rand() % 50);   // 225 + R(50)
+        }
         m_mg.crtJumpT += dt;
-        while (m_mg.crtJumpT >= 10.0f) {   // G36
-            m_mg.crtJumpT -= 10.0f;
+        while (m_mg.crtJumpT >= 0.5f) {      // G36
+            m_mg.crtJumpT -= 0.5f;
             m_mg.crtLineA = rand() % 19;
         }
-    } else {
-        m_mg.crtJumpT += dt;
-        while (m_mg.crtJumpT >= 6.0f) {    // G24
-            m_mg.crtJumpT -= 6.0f;
-            m_mg.crtLineA = rand() % 9;
+        return;
+    }
+
+    // ---- the minigames (frames 23/24/25) ----
+    m_mg.crtT += dt;
+    while (m_mg.crtT >= 0.5f) {            // G22 (frame 23) / G12 (24/25)
+        m_mg.crtT -= 0.5f;
+        m_mg.crtInkA = 200 + (u32)(rand() % 70);      // 200 + R(70)
+        m_mg.crtInkB = 225 + (u32)(rand() % 70);      // 225 + R(70)
+        m_mg.crtInkC = 225 + (u32)(rand() % 70);      // "Active 2"
+    }
+    m_mg.crtJumpT += dt;
+    while (m_mg.crtJumpT >= 0.3f) {        // G24 / G14
+        m_mg.crtJumpT -= 0.3f;
+        m_mg.crtLineA = rand() % 9;
+    }
+    m_mg.crtJumpT2 += dt;
+    while (m_mg.crtJumpT2 >= 0.5f) {       // G23 / G13
+        m_mg.crtJumpT2 -= 0.5f;
+        m_mg.crtLineB = rand() % 9;
+    }
+
+    // ---- the catch fade: the three dark bands (721) ----
+    // The fade starts when the player is caught (the dump's "start fading"
+    // counter = 1) and runs for ~11 s, the bands slowing down as the
+    // alterable[0] counter climbs.
+    m_mg.crtFadeOn = (m_mg.attackT >= 0.0f);
+    if (!m_mg.crtFadeOn) {
+        m_mg.crtFadeAlt = 0; m_mg.crtFadeStop = false;
+        m_mg.crtFadeT = 0.0f; m_mg.crtFadeT2 = 0.0f;
+        m_mg.crtFadeT3 = 0.0f; m_mg.crtFadeT4 = 0.0f;
+        return;
+    }
+    m_mg.crtFadeT += dt;
+    while (m_mg.crtFadeT >= 1.0f) {        // G25 / G15
+        m_mg.crtFadeT -= 1.0f;
+        m_mg.crtFadeAlt += 1;
+        if (m_mg.crtFadeAlt > 10) {         // G29 / G19: the bands freeze
+            m_mg.crtFadeStop = true;
         }
-        m_mg.crtJumpT2 += dt;
-        while (m_mg.crtJumpT2 >= 10.0f) {  // G23
-            m_mg.crtJumpT2 -= 10.0f;
-            m_mg.crtLineB = rand() % 9;
+    }
+    if (m_mg.crtFadeStop) return;
+    const f32 fadeEvery3 = (m_mg.game == 2) ? 0.5f : 0.26f;  // G26 / G16
+    const f32 fadeEvery5 = (m_mg.game == 2) ? 0.24f : 0.6f;  // G28 / G18
+    m_mg.crtFadeT2 += dt;
+    while (m_mg.crtFadeT2 >= fadeEvery3) {
+        m_mg.crtFadeT2 -= fadeEvery3;
+        m_mg.crtLineC = rand() % 9;         // "scanline 3"
+    }
+    if (m_mg.crtFadeAlt > 5) {             // G27 / G17
+        m_mg.crtFadeT3 += dt;
+        while (m_mg.crtFadeT3 >= 0.4f) {
+            m_mg.crtFadeT3 -= 0.4f;
+            m_mg.crtLineD = rand() % 9;     // "scanline 4"
+        }
+    }
+    if (m_mg.crtFadeAlt > 7) {             // G28 / G18
+        m_mg.crtFadeT4 += dt;
+        while (m_mg.crtFadeT4 >= fadeEvery5) {
+            m_mg.crtFadeT4 -= fadeEvery5;
+            m_mg.crtLineE = rand() % 9;     // "scanline 5"
         }
     }
 }

@@ -124,17 +124,37 @@ struct FNaF2MgState {
     bool gfOn;  f32 gfT;  f32 gfX, gfY;
     bool youCantOn;  f32 youCantX, youCantY;
 
-    // ---- v2.146: the dump's CRT overlay (the scanline strips) ----
+    // ---- v2.146/v2.149: the dump's CRT overlay (the scanline strips) ----
     // The strips sit on the frame's TOP layer and jump between the "blip
     // line"/"blip spot" markers; their ink is re-rolled on the frame's
-    // timers (8bit: every 5 s; the minigames: every 10 s).
+    // timers. v2.149: the timers are the dump's RAW MILLISECONDS (the ctfak
+    // "(~Xs)" annotation is x20 off):
+    //   8bit (frame 19): G37 ink every 250 ms, G38 veil ink every 100 ms,
+    //                     G36 "scanline 3" jumps every 500 ms
+    //   minigames (23-25): G22/G12 ink every 500 ms, G24/G14 "scanline"
+    //                     jumps every 300 ms, G23/G13 "scanline 2" every
+    //                     500 ms; the catch fade (G25-G28) adds the three
+    //                     dark bands on their own timers.
     f32 crtT;        // the ink re-roll timer
+    f32 crtNoiseT;   // the "Active 2" (the dither veil) ink timer
     f32 crtJumpT;    // the strip-jump timer (A)
     f32 crtJumpT2;   // the strip-jump timer (B)
+    f32 crtFadeT;    // the catch fade: the alt[0] tick (1 s) and the three
+    f32 crtFadeT2;   // dark-band jump timers (3/4/5)
+    f32 crtFadeT3;
+    f32 crtFadeT4;
+    i32 crtFadeAlt;  // scanline 4/5's alterable[0] (the fade's counter)
+    bool crtFadeOn;  // the "start fading" counter == 1 (the player is caught)
+    bool crtFadeStop;// scanline 5's alterable[1] (the bands stop moving)
     i32 crtLineA;    // the blip line index for the strip A
     i32 crtLineB;    // ... and for the strip B
+    i32 crtLineC;    // ... the catch fade's bands (3/4/5)
+    i32 crtLineD;
+    i32 crtLineE;
     u32 crtInkA;     // the ink coefficients (0..255)
     u32 crtInkB;
+    u32 crtInkC;     // the dither veil's ink ("Active 2")
+    u32 crtInkD;     // the 8-bit's third strip ("scanline 3")
 
     // ---- TAKE CAKE (frame 23) ----
     i32 kidSad[6];
@@ -168,9 +188,11 @@ struct FNaF2MgState {
         manOn = false; manT = 0.0f; manX = 0.0f; manY = 0.0f;
         gfOn = false; gfT = 0.0f; gfX = 0.0f; gfY = 0.0f;
         youCantOn = false; youCantX = 0.0f; youCantY = 0.0f;
-        crtT = 0.0f; crtJumpT = 0.0f; crtJumpT2 = 0.0f;
-        crtLineA = 0; crtLineB = 0;
-        crtInkA = 220; crtInkB = 235;
+        crtT = 0.0f; crtNoiseT = 0.0f; crtJumpT = 0.0f; crtJumpT2 = 0.0f;
+        crtFadeT = 0.0f; crtFadeT2 = 0.0f; crtFadeT3 = 0.0f; crtFadeT4 = 0.0f;
+        crtFadeAlt = 0; crtFadeOn = false; crtFadeStop = false;
+        crtLineA = 0; crtLineB = 0; crtLineC = 0; crtLineD = 0; crtLineE = 0;
+        crtInkA = 220; crtInkB = 235; crtInkC = 235; crtInkD = 235;
         for (i32 i = 0; i < 6; ++i) kidSad[i] = 0;
         kidT = 0.0f; murder = false;
         carStage = 0; carT = 0.0f; carX = 0.0f; manStageT = 0.0f;

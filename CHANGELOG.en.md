@@ -3,6 +3,38 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.149 — the 8-bit games' rooms and CRT are the dump's
+
+- **The CRT overlay ran 20x too slow.** The CTF timers are milliseconds
+  and the ctfak `(~Xs)` annotation divides them by 50 — the old build
+  believed it (5 s / 10 s / 6 s). The dump's raw values are now used:
+  the 8-bit frame re-rolls the strip ink every **250 ms** (group 37) and
+  the veil every **100 ms** (group 38), the strip jumps every **500 ms**
+  (group 36); the minigames re-roll every **500 ms** (groups 22/12),
+  the strip jumps every **300 ms** and **500 ms** (groups 24/23, 14/13).
+  The ink ranges are the dump's too (200+R(100), 225+R(25), 225+R(50),
+  200+R(70), 225+R(70)).
+- **The catch fade is in** — the three dark bands (721) that jump while
+  the player is caught (the "start fading" counter): groups 25-28 with
+  their own 1 s / 500 ms / 400 ms / 240 ms timers and the alterable
+  counter that freezes them after 10 s.
+- **The dither veil is drawn** — the "Active 2" object (650) is the
+  full-screen CRT noise the minigames and SAVETHEM run under; the old
+  build never drew it.
+- **The rooms are the dump's backdrops now.** TAKE CAKE drew a wall
+  strip (400) stretched over the whole screen instead of the room (636)
+  and the six wall pieces; GIVE GIFTS and FOXY'S PARTY drew no walls at
+  all and stretched the wall strips over the screen. Every prop now sits
+  at the dump's top-left corner (the stored position - the hotspot) and
+  at its natural size: the kids, the heads, the help markers, the car,
+  the man, the arrow, the tables — the sprites were drawn at half their
+  real size and 60 px off. In GIVE GIFTS and FOXY'S PARTY the room
+  image is "Active 5" (an Active on layer 1 at 39% alpha), so it dims
+  the actors instead of hiding them.
+- **Verified in the harness:** the minigame frame's mean brightness went
+  from 80 to 41 (the ctfak engine replay of frame 23 is 21; the 8-bit
+  frame is 40 against the replay's 33).
+
 ## v2.148 — the SAVETHEM rooms are dressed like the dump's
 
 - **The room's inner walls (the barriers 641/642) are drawn now** — the

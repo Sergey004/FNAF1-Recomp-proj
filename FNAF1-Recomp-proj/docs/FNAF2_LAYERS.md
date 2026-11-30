@@ -345,13 +345,46 @@ port does not draw yet (labeled — the CRT/overlay pass):
   the engine, **L3 (1) attack animation** — the kill anim lives here.
 
 The port's 8-bit games are grid recreations (FNaF2MgState). The **CRT
-overlay is now drawn** (v2.146): the scanline strips at their dump
-positions with the frame's own ink rolls and jump timers (8bit: the inks
-every 5 s — 200+Random(100) / 225+Random(25) — and "scanline 3" jumps to
-a blip spot every 10 s; the minigames: the inks every 10 s —
-200+Random(70) — "scanline" every 6 s and "scanline 2" every 10 s to one
-of the 9 blip lines). The old build drew one strip stretched over the
-whole screen — a guess.
+overlay is drawn** (v2.146/v2.149): the scanline strips at their dump
+positions with the frame's own ink rolls and jump timers — **in the dump's
+raw milliseconds** (the ctfak `(~Xs)` annotation divides them by 50 and is
+20x off):
+
+| frame | object | ink | timer | group |
+|---|---|---|---|---|
+| 19 (8bit) | scanline (645) | 200+R(100) | 250 ms | 37 |
+| 19 | scanline 2 / 3 (647/649) | 225+R(25) | 250 ms | 37 |
+| 19 | Active 2 (650, the dither veil) | 225+R(50) | 100 ms | 38 |
+| 19 | scanline 3 jumps to a blip spot | — | 500 ms | 36 |
+| 23-25 | scanline / scanline 2 (649/691) | 200+R(70) | 500 ms | 22/12 |
+| 23-25 | Active 2 (650, the dither veil) | 225+R(70) | 500 ms | 22/12 |
+| 23-25 | scanline jumps to a blip line | — | 300 ms | 24/14 |
+| 23-25 | scanline 2 jumps to a blip line | — | 500 ms | 23/13 |
+| 23-25 | the catch fade: scanline 3/4/5 (721) | — | 500/260, 400, 240/600 ms | 26-28/16-18 |
+
+The catch fade runs while the "start fading" counter is 1 (the player is
+caught): every 1000 ms the two bands' alterable[0] ticks (group 25/15),
+"scanline 4" starts moving at alterable[0] > 5, "scanline 5" at > 7, and
+the bands freeze at > 10 (group 29/19).
+
+The strips' positions are the dump's TOP-LEFT corners (an Active's stored
+position is its hotspot): the 8-bit's scanline 645 -> (-39,-61), 647 ->
+(-17,-84), the jumping 649 -> (-38, 23+42*k) (the blip spots are at
+(-38, 39+42*k), k = 0..18); the minigames' 649 -> (-32, 26+82*k), 691 ->
+(-32, 3+82*k), the fading 721 -> (-32, -80+82*k) (the blip lines are at
+(-32, 42+82*k), k = 0..8).
+
+**The rooms are the dump's backdrops now** (v2.149). TAKE CAKE (frame 23)
+is the room image 636 (a "Backdrop" object, opaque) plus six wall pieces
+(405 x2, 407, 410, 413, 400); GIVE GIFTS (frame 24) and FOXY'S PARTY
+(frame 25) have their own wall sets (724/727/730 and 724/781/382/778) and
+the room image as **"Active 5"** — a regular Active on layer 1 at 39%
+alpha (ink 100/255), so it dims the actors instead of hiding them. The
+props sit at the dump's top-left corners (the stored position - the
+hotspot) and at their natural sizes (the kids 118x118, the heads
+128x118 / 148x136, the car 408x108, the man 82x166, the player 124x124 /
+118x189 / 170x189). The old build stretched a wall strip over the whole
+screen and drew the sprites at half their size.
 
 The **collision is now the dump's model** (v2.147): the frames put
 collision PROBES around the player and test them against the room's

@@ -1047,17 +1047,26 @@ void FNaF2Render::RenderEightBit(const FNaF2Game& game) {
     // the WASD hint rides above the player for the first 5 s (group 104)
     if (mg.t < 5.0f) Draw(646, (f32)mg.px - 40.0f, (f32)mg.py - 130.0f, 84.0f, 30.0f, 0xFFFFFFFF);
 
-    // v2.146: the dump's CRT overlay — the frame's top layer: two strips
-    // pinned to the top-right and one that jumps between the blip spots
-    // (the "scanline"/"scanline 2"/"scanline 3" objects, imgs 645/647/649;
-    // the inks and the jump times come from the frame's own events).
+    // v2.146/v2.149: the dump's CRT overlay — the frame's top layer.
+    // The positions are the dump's TOP-LEFT corners (the Active's stored
+    // position is its HOTSPOT, so the corner = position - hotspot):
+    //   "scanline"   (645, hot 517,15) @ (478,-46)  -> (-39,-61)
+    //   "scanline 2" (647, hot 517,36) @ (500,-48)  -> (-17,-84)
+    //   "scanline 3" (649, hot   0,16) jumps to a "blip spot"
+    //                (hot 16,16 @ (-38, 39+42*k))     -> (-38, 23+42*k)
+    //   "Active 2"   (650) is the full-screen dither veil on layer 2.
+    // v2.149: the inks and the jump times are the dump's raw ms.
     {
         const u32 ia = mg.crtInkA > 255 ? 255 : mg.crtInkA;
         const u32 ib = mg.crtInkB > 255 ? 255 : mg.crtInkB;
-        Draw(645, 478.0f, -46.0f, 1104.0f, 32.0f, (ia << 24) | 0x00FFFFFFu);
-        Draw(647, 500.0f, -48.0f, 1104.0f, 78.0f, (ib << 24) | 0x00FFFFFFu);
-        Draw(649, -38.0f, 39.0f + 42.0f * (f32)mg.crtLineA, 1104.0f, 32.0f,
-             (ib << 24) | 0x00FFFFFFu);
+        const u32 id = mg.crtInkD > 255 ? 255 : mg.crtInkD;
+        const u32 ic = mg.crtInkC > 255 ? 255 : mg.crtInkC;
+        Draw(645, -39.0f, -61.0f, 1104.0f, 32.0f, (ia << 24) | 0x00FFFFFFu);
+        Draw(647, -17.0f, -84.0f, 1104.0f, 78.0f, (ib << 24) | 0x00FFFFFFu);
+        Draw(649, -38.0f, 23.0f + 42.0f * (f32)mg.crtLineA, 1104.0f, 32.0f,
+             (id << 24) | 0x00FFFFFFu);
+        // the dither veil (the "Active 2" object, layer 2)
+        Draw(650, 0.0f, 0.0f, 1024.0f, 768.0f, (ic << 24) | 0x00FFFFFFu);
     }
 
     DrawBars();          // v2.104: the 4:3 pillarbox bars
@@ -1072,6 +1081,37 @@ void FNaF2Render::RenderMgLoad() {
     DrawBars();          // v2.104: the 4:3 pillarbox bars
 }
 
+// v2.149: the minigames' CRT overlay.
+//
+// The dump's objects (frame 23 "minigame 1"; frames 24/25 share them):
+//   "scanline"   (649, hot   0,16) jumps to a "blip line" (hot 16,16 @
+//                 (-32, 42+82*k)) every 300 ms  -> top-left (-32, 26+82*k)
+//   "scanline 2" (691, hot   0,39) jumps every 500 ms -> (-32, 3+82*k)
+//   "scanline 3" (721, hot   0,122) jumps every 500/260 ms during the
+//   "scanline 4" (721, hot   0,122) catch fade      -> (-32, -80+82*k)
+//   "scanline 5" (721, hot   0,122)
+//   "Active 2"   (650) is the full-screen dither veil on layer 1.
+// The strips are on the frame's BASE layer (under the actors); the veil is
+// on layer 1 (over them).
+void FNaF2Render::DrawMgCrtStrips(const FNaF2MgState& mg) {
+    const u32 ia = mg.crtInkA > 255 ? 255 : mg.crtInkA;
+    const u32 ib = mg.crtInkB > 255 ? 255 : mg.crtInkB;
+    Draw(649, -32.0f, 26.0f + 82.0f * (f32)mg.crtLineA, 1104.0f, 32.0f,
+         (ia << 24) | 0x00FFFFFFu);
+    Draw(691, -32.0f, 3.0f + 82.0f * (f32)mg.crtLineB, 1104.0f, 78.0f,
+         (ib << 24) | 0x00FFFFFFu);
+    if (!mg.crtFadeOn) return;
+    // the three dark bands of the catch fade
+    Draw(721, -32.0f, -80.0f + 82.0f * (f32)mg.crtLineC, 1104.0f, 244.0f, 0xFFFFFFFF);
+    Draw(721, -32.0f, -80.0f + 82.0f * (f32)mg.crtLineD, 1104.0f, 244.0f, 0xFFFFFFFF);
+    Draw(721, -32.0f, -80.0f + 82.0f * (f32)mg.crtLineE, 1104.0f, 244.0f, 0xFFFFFFFF);
+}
+
+void FNaF2Render::DrawMgCrtVeil(const FNaF2MgState& mg) {
+    const u32 ic = mg.crtInkC > 255 ? 255 : mg.crtInkC;
+    Draw(650, 0.0f, 0.0f, 1024.0f, 768.0f, (ic << 24) | 0x00FFFFFFu);
+}
+
 void FNaF2Render::RenderMinigame(const FNaF2Game& game) {
     const FNaF2MgState& mg = game.Mg();
     const bool attack = (mg.attackT >= 0.0f);
@@ -1081,20 +1121,32 @@ void FNaF2Render::RenderMinigame(const FNaF2Game& game) {
     if (mg.game == 2)      walkFrame = ((int)(mg.t * 3.0f)) % 2;   // 412/417
     else if (mg.game == 4) walkFrame = ((int)(mg.t * 3.0f)) % 2;   // 722/726
     if (mg.game == 2) {
-        // frame 23 TAKE CAKE
-        Draw(400, 0.0f, 0.0f, 1024.0f, 768.0f, 0xFFFFFFFF);
-        Draw(698, 77.0f, 659.0f, 870.0f, 60.0f, 0xFFFFFFFF);
+        // ---- frame 23 "minigame 1" (TAKE CAKE) ----
+        // v2.149: the room is the dump's backdrop 636 (the CTF runtime
+        // draws the backdrops BEHIND the frame's sprites — the ctfak
+        // replay sorts them by layer instead, which buries the actors
+        // under the opaque room image), then the wall pieces (the
+        // frame's Backdrop objects), the actors, the CRT strips and the
+        // dither veil.
+        Draw(636, 0.0f, 0.0f, 1024.0f, 768.0f, 0xFFFFFFFF);   // the room
+        DrawNat(405, 162.0f, 202.0f, 0xFFFFFFFF);             // the left wall
+        DrawNat(407, 162.0f, 616.0f, 0xFFFFFFFF);             // the floor
+        DrawNat(405, 868.0f, 212.0f, 0xFFFFFFFF);             // the right wall
+        DrawNat(410, 162.0f, 170.0f, 0xFFFFFFFF);             // the top-left
+        DrawNat(413, 346.0f, 180.0f, 0xFFFFFFFF);             // the top-middle
+        DrawNat(400, 458.0f, 171.0f, 0xFFFFFFFF);             // the top-right
         // the kids (application.json objInfo 393): 0=[692,685]@3fps content,
         // 12=[519,482]@6fps crying, 13=[693,696]@18fps past-20 — the real
-        // sadness cells, picked per the kid's counter
-        static const f32 kKidX[6] = { 290,290,290,776,770,766 };
-        static const f32 kKidY[6] = { 280,416,548,278,410,538 };
+        // sadness cells, picked per the kid's counter. The positions are
+        // the dump's top-left corners (the stored position - the hotspot).
+        static const f32 kKidX[6] = { 231.0f,231.0f,231.0f,717.0f,711.0f,707.0f };
+        static const f32 kKidY[6] = { 221.0f,357.0f,489.0f,219.0f,351.0f,479.0f };
         for (i32 i = 0; i < 6; ++i) {
-            i32 img = 692; f32 fps = 3.0f;
-            if (mg.kidSad[i] >= 20)      { img = ((int)(mg.t * 18.0f) % 2) ? 696 : 693; fps = 18.0f; }
+            i32 img = 692;
+            if (mg.kidSad[i] >= 20)      { img = ((int)(mg.t * 18.0f) % 2) ? 696 : 693; }
             else if (mg.kidSad[i] >= 10) { img = ((int)(mg.t * 6.0f)  % 2) ? 482 : 519; }
             else                         { img = ((int)(mg.t * 3.0f)  % 2) ? 685 : 692; }
-            Draw(img, kKidX[i], kKidY[i], 56.0f, 64.0f, 0xFFFFFFFF);
+            DrawNat(img, kKidX[i], kKidY[i], 0xFFFFFFFF);
         }
         // the crying kid 2 (objInfo 394): idle [683,697]@1.5fps; the murder
         // reaction anim 14 = [683,713,716,717,718,701,720,719] @ speed 1
@@ -1103,54 +1155,103 @@ void FNaF2Render::RenderMinigame(const FNaF2Game& game) {
             int fi = (int)(mg.manStageT * 0.6f);
             if (fi < 0) fi = 0;
             if (fi > 7) fi = 7;
-            Draw(kReact[fi], 404.0f, 118.0f, 56.0f, 64.0f, 0xFFFFFFFF);
+            DrawNat(kReact[fi], 345.0f, 59.0f, 0xFFFFFFFF);
         } else {
-            Draw(((int)(mg.t * 1.5f) % 2) ? 697 : 683, 404.0f, 118.0f, 56.0f, 64.0f, 0xFFFFFFFF);
+            DrawNat(((int)(mg.t * 1.5f) % 2) ? 697 : 683, 345.0f, 59.0f, 0xFFFFFFFF);
         }
+        // the car (objInfo 395): the dump's car sprite (408x108) driving in
+        // from the right (the frame-start position is (1029,17))
         if (mg.murder && mg.carStage >= 1)
-            Draw(715, (f32)mg.carX, 67.0f, 150.0f, 70.0f, 0xFFFFFFFF);
-        if (mg.carStage == 2) Draw(699, 467.0f, 300.0f, 46.0f, 72.0f, 0xFFFFFFFF);
-        Draw(walkFrame ? 417 : 412, (f32)mg.px - 45.0f, (f32)mg.py - 55.0f,
-             90.0f, 100.0f, 0xFFFFFFFF);
+            DrawNat(715, (f32)mg.carX, 17.0f, 0xFFFFFFFF);
+        // the man (objInfo 396): the frame-start position (429,7)
+        if (mg.carStage == 2) DrawNat(699, 429.0f, 7.0f, 0xFFFFFFFF);
+        // the player — the "bear" object (objInfo 380), anim 16 [412,417];
+        // its hotspot (61,62) rides on (px,py)
+        DrawNat(walkFrame ? 417 : 412, (f32)mg.px - 61.0f, (f32)mg.py - 62.0f, 0xFFFFFFFF);
+        // the bottom bar (objInfo 379) and the WASD hint (objInfo 364)
+        DrawNat(698, 80.0f, 659.0f, 0xFFFFFFFF);
+        if (mg.t < 5.0f) DrawNat(646, 396.0f, 212.0f, 0xFFFFFFFF);
+        DrawMgCrtStrips(mg);               // v2.149: the base-layer strips
     } else if (mg.game == 3) {
-        // frame 24 GIVE GIFTS, GIVE LIFE
-        Draw(636, 0.0f, 0.0f, 1024.0f, 768.0f, 0xFFFFFFFF);
-        Draw(723, 391.0f, 8.0f, 250.0f, 50.0f, 0xFFFFFFFF);
-        static const f32 kHeadX[4] = { 235, 200, 814, 818 };
-        static const f32 kHeadY[4] = { 204, 594, 190, 580 };
+        // ---- frame 24 "minigame 2" (GIVE GIFTS, GIVE LIFE) ----
+        // The walls are the frame's Backdrop objects; the room image is
+        // "Active 5" here — a regular Active on layer 1 at 39% alpha, so
+        // it dims the actors (it is drawn after them).
+        DrawNat(724,  66.0f,  97.0f, 0xFFFFFFFF);   // the left wall
+        DrawNat(730,  64.0f, 712.0f, 0xFFFFFFFF);   // the floor
+        DrawNat(724, 936.0f,  98.0f, 0xFFFFFFFF);   // the right wall
+        DrawNat(727,  66.0f,  96.0f, 0xFFFFFFFF);   // the ceiling
+        // the top bar (objInfo 425) and the score plates (the counters)
+        DrawNat(723, 396.0f, 8.0f, 0xFFFFFFFF);
+        // the four heads (objInfo 416-419)
+        static const f32 kHeadX[4] = { 175.0f, 131.0f, 745.0f, 749.0f };
+        static const f32 kHeadY[4] = { 149.0f, 531.0f, 127.0f, 517.0f };
         static const i32 kHeadImg[4] = { 728, 763, 762, 765 };
         for (i32 i = 0; i < 4; ++i) {
             if (!mg.phaseB || !mg.headGifted[i] || mg.kidSad[i] == 0)
-                Draw(kHeadImg[i], kHeadX[i], kHeadY[i], 52.0f, 52.0f, 0xFFFFFFFF);
+                DrawNat(kHeadImg[i], kHeadX[i], kHeadY[i], 0xFFFFFFFF);
         }
-        for (i32 i = 0; i < 4; ++i) {
-            static const f32 kHelpX[4] = { 228, 204, 830, 830 };
-            static const f32 kHelpY[4] = { 239, 635, 239, 623 };
-            Draw(761, kHelpX[i], kHelpY[i], 46.0f, 60.0f, 0xFFFFFFFF);
-        }
-        if (!mg.phaseB) Draw(779, 526.0f, 388.0f, 79.0f, 57.0f, 0xFFFFFFFF);
-        Draw(760, (f32)mg.px - 45.0f, (f32)mg.py - 60.0f, 90.0f, 110.0f, 0xFFFFFFFF);
+        // the four "help" markers (objInfo 412) and the child (objInfo 420)
+        static const f32 kHelpX[4] = { 169.0f, 145.0f, 771.0f, 771.0f };
+        static const f32 kHelpY[4] = { 180.0f, 576.0f, 180.0f, 564.0f };
+        for (i32 i = 0; i < 4; ++i)
+            DrawNat(761, kHelpX[i], kHelpY[i], 0xFFFFFFFF);
+        DrawNat(761, 477.0f, 366.0f, 0xFFFFFFFF);   // "child 5"
+        // the man (objInfo 396) at the frame-start position
+        DrawNat(699, 1149.0f, 189.0f, 0xFFFFFFFF);
+        // the centre plate (objInfo 427)
+        if (!mg.phaseB) DrawNat(779, 447.0f, 331.0f, 0xFFFFFFFF);
+        // the player — the "bear" object (objInfo 408), anim 16 [760];
+        // its hotspot (58,94) rides on (px,py)
+        DrawNat(760, (f32)mg.px - 58.0f, (f32)mg.py - 94.0f, 0xFFFFFFFF);
+        // the WASD hint (objInfo 364)
+        if (mg.t < 5.0f) DrawNat(646, 396.0f, 158.0f, 0xFFFFFFFF);
+        DrawMgCrtStrips(mg);               // v2.149: the base-layer strips
+        // the room image over the actors (ink 100/255 = 39%)
+        Draw(636, 0.0f, 0.0f, 1024.0f, 768.0f, 0x64FFFFFFu);
     } else {
-        // frame 25 FOXY'S PARTY: the 2048-wide world, the camera snaps at
-        // the x=1024 line (dump groups 44/45)
+        // ---- frame 25 "minigame 3" (FOXY'S PARTY) ----
         const f32 cam = (mg.px >= 1024) ? -1024.0f : 0.0f;
-        Draw(778, cam + 0.0f,    0.0f, 1024.0f, 768.0f, 0xFFFFFFFF);
-        Draw(382, cam + 1024.0f, 0.0f, 1024.0f, 768.0f, 0xFFFFFFFF);
-        Draw(784, cam + 273.0f, 268.0f, 120.0f, 140.0f, 0xFFFFFFFF);
-        Draw(784, cam + 784.0f, 268.0f, 120.0f, 140.0f, 0xFFFFFFFF);
-        static const f32 kKidsX[5] = { 1608, 1778, 1550, 1766, 1602 };
-        static const f32 kKidsY[5] = { 217, 322, 404, 508, 594 };
+        // The 2048-wide world, the camera snaps at the x=1024 line (dump
+        // groups 44/45). v2.149: the walls are the frame's Backdrop
+        // objects at their dump positions; the room image is "Active 5"
+        // (layer 1, 39% alpha) over the actors.
+        DrawNat(724, cam + 66.0f,    97.0f, 0xFFFFFFFF);   // the left wall
+        DrawNat(781, cam + 64.0f,   712.0f, 0xFFFFFFFF);   // the floor
+        DrawNat(382, cam + 938.0f,  102.0f, 0xFFFFFFFF);   // the party wall
+        DrawNat(778, cam + 68.0f,    96.0f, 0xFFFFFFFF);   // the ceiling
+        // the two "Active 3" tables (objInfo 440)
+        DrawNat(784, cam + 167.0f, 121.0f, 0xFFFFFFFF);
+        DrawNat(784, cam + 678.0f, 121.0f, 0xFFFFFFFF);
+        // the party guests (objInfo 444) — the dump's top-left corners
+        static const f32 kKidsX[5] = { 1541.0f,1711.0f,1483.0f,1699.0f,1535.0f };
+        static const f32 kKidsY[5] = { 155.0f,260.0f,342.0f,446.0f,532.0f };
         for (i32 i = 0; i < 5; ++i) {
             // the kids go silent on the second visit (group 57)
             const u32 tint = (mg.cycles >= 2) ? 0xFF808080 : 0xFFFFFFFF;
-            Draw(794, cam + kKidsX[i], (f32)kKidsY[i], 56.0f, 64.0f, tint);
+            DrawNat(794, cam + kKidsX[i], kKidsY[i], tint);
         }
-        if (mg.cycles >= 2) Draw(799, cam + 1560.0f, 430.0f, 46.0f, 72.0f, 0xFFFFFFFF);
+        // the man (objInfo 433)
+        if (mg.cycles >= 2) DrawNat(799, cam + 116.0f, 447.0f, 0xFFFFFFFF);
+        // the arrow (objInfo 442) that starts the party
         if (mg.phase == 1 && mg.cycles < 2)
-            Draw(787, cam + 819.0f, 566.0f, 90.0f, 60.0f, 0xFFFFFFFF);
-        Draw(walkFrame ? 726 : 722, (f32)mg.px + cam - 45.0f, (f32)mg.py - 55.0f,
-             90.0f, 100.0f, 0xFFFFFFFF);
+            DrawNat(787, cam + 741.0f, 510.0f, 0xFFFFFFFF);
+        // the centre plate (objInfo 427)
+        if (!mg.phaseB) DrawNat(779, cam + 447.0f, 331.0f, 0xFFFFFFFF);
+        // the player — the "bear" object (objInfo 430), anim 16 [722,726];
+        // its hotspot (83,94) rides on (px,py)
+        DrawNat(walkFrame ? 726 : 722, (f32)mg.px + cam - 83.0f, (f32)mg.py - 94.0f,
+                0xFFFFFFFF);
+        // the WASD hint (objInfo 435)
+        if (mg.t < 5.0f) DrawNat(646, cam + 402.0f, 508.0f, 0xFFFFFFFF);
+        DrawMgCrtStrips(mg);               // v2.149: the base-layer strips
+        // the room image over the actors (ink 100/255 = 39%)
+        Draw(636, cam + 0.0f, 0.0f, 1024.0f, 768.0f, 0x64FFFFFFu);
     }
+    // v2.149: the dither veil (the "Active 2" object) sits on layer 1, over
+    // the actors — but UNDER the attack animation (the "attack animation"
+    // object is created after it on the same layer).
+    DrawMgCrtVeil(mg);
     // the scripted attack — the REAL frame lists from the "attack animation"
     // object (application.json): 20 = the car/man scare, 21 = the Puppet,
     // 15 = Foxy; fullscreen cells at speed*0.6 fps, then the load jump
@@ -1175,20 +1276,6 @@ void FNaF2Render::RenderMinigame(const FNaF2Game& game) {
         } else {
             Draw(361, 0.0f, 0.0f, 1024.0f, 768.0f, 0xFFFFFFFF);
         }
-    }
-    // v2.146: the dump's CRT overlay — the scanline strips on the frame's
-    // top layer (the OLD build drew one stretched over the whole screen,
-    // a guess). The real objects: "scanline" (649) jumps every 6 s to one
-    // of the 9 blip lines, "scanline 2" (691) every 10 s, and the inks
-    // re-roll every 10 s (the frame's groups 22-24: 200+Random(70) and
-    // 225+Random(70)).
-    {
-        const u32 ia = mg.crtInkA > 255 ? 255 : mg.crtInkA;
-        const u32 ib = mg.crtInkB > 255 ? 255 : mg.crtInkB;
-        Draw(649, -32.0f, 42.0f + 82.0f * (f32)mg.crtLineA, 1104.0f, 32.0f,
-             (ia << 24) | 0x00FFFFFFu);
-        Draw(691, -32.0f, 42.0f + 82.0f * (f32)mg.crtLineB, 1104.0f, 78.0f,
-             (ib << 24) | 0x00FFFFFFu);
     }
 
     DrawBars();          // v2.104: the 4:3 pillarbox bars

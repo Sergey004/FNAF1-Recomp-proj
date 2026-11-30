@@ -26,6 +26,7 @@ class PakLoader;
 class SpriteBatch;
 class TextRenderer;
 class FNaF2Game;
+struct FNaF2MgState;
 
 class FNaF2Render {
 public:
@@ -83,6 +84,11 @@ private:
     // world-space draw for the panning office (wx 0..1600, pan 0..576)
     void DrawWorld(int handle, float wx, float wy, float fw, float fh,
                    float pan, u32 color);
+    // v2.149: the minigames' CRT overlay — the strips on the frame's base
+    // layer (drawn UNDER the actors) and the dither veil on layer 1 (over
+    // them). The positions are the dump's top-left corners.
+    void DrawMgCrtStrips(const FNaF2MgState& mg);
+    void DrawMgCrtVeil(const FNaF2MgState& mg);
     int  StaticFrame(f32 time) const;   // the shared 6-frame cycle
 
     PakLoader*    m_pak;
