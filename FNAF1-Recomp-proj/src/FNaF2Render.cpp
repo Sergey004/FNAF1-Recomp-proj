@@ -1005,31 +1005,38 @@ void FNaF2Render::RenderEightBit(const FNaF2Game& game) {
     Draw(639,  -2.0f, 680.0f, 1024.0f, 84.0f, 0xFFFFFFFF);
     Draw(640,  -2.0f,  80.0f, 30.0f, 570.0f, 0xFFFFFFFF);
     Draw(640, 926.0f,  79.0f, 30.0f, 570.0f, 0xFFFFFFFF);
-    // the per-room dressing (the dump's fire-once groups, keyed (h,v))
+    // the per-room dressing (v2.148: the dump's frame-19 groups, table
+    // driven — the old hard-coded room lists were wrong for two rooms)
     const i32 h = mg.h, v = mg.v;
-    if ((h == 3 && v == 1) || (h == 4 && v == 1) || (h == 4 && v == 3) ||
-        (h == 3 && v == 3) || (h == 2 && v == 4)) {
+    const HubRoomDress& dr = HubDressOf(v, h);
+    if (dr.props & 1) {          // the party tables (two per room)
         Draw(652, 294.0f, 190.0f, 90.0f, 60.0f, 0xFFFFFFFF);
         Draw(652, 737.0f, 190.0f, 90.0f, 60.0f, 0xFFFFFFFF);
         Draw(652, 737.0f, 410.0f, 90.0f, 60.0f, 0xFFFFFFFF);
         Draw(652, 294.0f, 410.0f, 90.0f, 60.0f, 0xFFFFFFFF);
     }
-    if (h == 5 && v == 2) Draw(655, 720.0f, 420.0f, 60.0f, 70.0f, 0xFFFFFFFF);
-    if (h == 1 && v == 4) Draw(660, 523.0f, 296.0f, 190.0f, 100.0f, 0xFFFFFFFF);
-    if (h == 2 && v == 1) {
+    if (dr.props & 2) Draw(655, 720.0f, 420.0f, 60.0f, 70.0f, 0xFFFFFFFF);  // the fan
+    if (dr.props & 4) Draw(660, 523.0f, 296.0f, 190.0f, 100.0f, 0xFFFFFFFF); // the stage
+    if (dr.props & 32) {
         Draw(656, 184.0f, 524.0f, 70.0f, 70.0f, 0xFFFFFFFF);   // dead chica
         Draw(657, 280.0f, 288.0f, 70.0f, 70.0f, 0xFFFFFFFF);   // dead bonnie
         Draw(658, 832.0f, 190.0f, 70.0f, 70.0f, 0xFFFFFFFF);
     }
-    if ((h == 2 && v == 3) || (h == 4 && v == 2) || (h == 2 && v == 4))
-        Draw(659, 500.0f, 600.0f, 50.0f, 50.0f, 0xFFFFFFFF);   // trash
-    if ((h == 3 && v == 2) || (h == 4 && v == 2) || (h == 2 && v == 4) || (h == 3 && v == 4))
-        Draw(662, 700.0f, 250.0f, 60.0f, 60.0f, 0xFFFFFFFF);   // checker
-    if (h == 3 && v == 5) Draw(664, 704.0f, 400.0f, 44.0f, 50.0f, 0xFFFFFFFF);  // gift
-    if (h == 4 && v == 2) Draw(665, (f32)mg.heX, (f32)mg.heY, 60.0f, 80.0f, 0xFFFFFFFF);
-    // the blood spots (group 40 shows them every room after the first change)
-    Draw(380, 316.0f, 308.0f, 30.0f, 30.0f, 0xFFFFFFFF);
-    Draw(380, 711.0f, 468.0f, 30.0f, 30.0f, 0xFFFFFFFF);
+    if (dr.props & 16) Draw(659, 500.0f, 600.0f, 50.0f, 50.0f, 0xFFFFFFFF);  // trash
+    if (dr.props & 8)  Draw(662, 700.0f, 250.0f, 60.0f, 60.0f, 0xFFFFFFFF);  // checker
+    if (dr.props & 64) Draw(665, (f32)mg.heX, (f32)mg.heY, 60.0f, 80.0f, 0xFFFFFFFF);
+    if (dr.props & 128) Draw(664, 704.0f, 400.0f, 44.0f, 50.0f, 0xFFFFFFFF);  // the gift
+    // the room's barriers (641 up/down, 642 left/right) — the port never
+    // drew them; the dump shows a different set per room
+    if (dr.barriers & 1) Draw(641, 308.0f,  -8.0f, 408.0f, 88.0f, 0xFFFFFFFF);  // up
+    if (dr.barriers & 2) Draw(641, 308.0f, 684.0f, 408.0f, 88.0f, 0xFFFFFFFF);  // down
+    if (dr.barriers & 4) Draw(642,   4.0f, 213.0f,  96.0f, 342.0f, 0xFFFFFFFF); // left
+    if (dr.barriers & 8) Draw(642, 927.0f, 213.0f,  96.0f, 342.0f, 0xFFFFFFFF); // right
+    // the blood spots (380) — four of them, per the dump's room sets
+    if (dr.blood & 1) Draw(380, 316.0f, 308.0f, 30.0f, 30.0f, 0xFFFFFFFF);
+    if (dr.blood & 2) Draw(380, 711.0f, 308.0f, 30.0f, 30.0f, 0xFFFFFFFF);
+    if (dr.blood & 4) Draw(380, 316.0f, 468.0f, 30.0f, 30.0f, 0xFFFFFFFF);
+    if (dr.blood & 8) Draw(380, 711.0f, 468.0f, 30.0f, 30.0f, 0xFFFFFFFF);
     // the NPCs
     if (mg.youCantOn) Draw(673, (f32)mg.youCantX, (f32)mg.youCantY, 40.0f, 56.0f, 0xFFFFFFFF);
     if (mg.manOn)     Draw(671, (f32)mg.manX, (f32)mg.manY, 46.0f, 70.0f, 0xFFFFFFFF);

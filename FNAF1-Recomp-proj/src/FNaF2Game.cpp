@@ -2001,24 +2001,22 @@ void FNaF2Game::MgStep(const FNaF2Inputs& in, i32 stepPx) {
 // hub obstacle test: the room's furniture + the border walls (the dump's
 // sensor collisions; rects from the frame 19 layout)
 bool FNaF2Game::HubObstacleAt(f32 x, f32 y) const {
-    // the screen border walls
-    if (x < 30.0f || x > 994.0f || y < 90.0f || y > 700.0f) return true;
-    const i32 h = m_mg.h, v = m_mg.v;
-    // party tables (rooms (3,1),(4,1),(4,3),(3,3),(2,4) x2 — dump groups 41-45)
-    if ((h == 3 && v == 1) || (h == 4 && v == 1) || (h == 4 && v == 3) ||
-        (h == 3 && v == 3) || (h == 2 && v == 4)) {
+    // the room's furniture (v2.148: the dump's per-room set, table driven)
+    const HubRoomDress& dr = HubDressOf(m_mg.v, m_mg.h);
+    // party tables (two per room, the dump's groups 41-45)
+    if (dr.props & 1) {
         static const f32 kTable[4][4] = { {294,190,90,60}, {737,190,90,60}, {737,410,90,60}, {294,410,90,60} };
         for (i32 i = 0; i < 4; ++i)
             if (x >= kTable[i][0] - 20.0f && x <= kTable[i][0] + kTable[i][2] + 20.0f &&
                 y >= kTable[i][1] - 20.0f && y <= kTable[i][1] + kTable[i][3] + 20.0f) return true;
     }
-    if (h == 5 && v == 2) {   // the table fan
+    if (dr.props & 2) {   // the table fan
         if (x > 700.0f && x < 800.0f && y > 400.0f && y < 500.0f) return true;
     }
-    if (h == 1 && v == 4) {   // the stage
+    if (dr.props & 4) {   // the stage
         if (x > 440.0f && x < 700.0f && y > 250.0f && y < 380.0f) return true;
     }
-    if (h == 2 && v == 1) {   // the dead bots
+    if (dr.props & 32) {  // the dead bots
         if (x > 150.0f && x < 320.0f && y > 470.0f && y < 580.0f) return true;
     }
     return false;

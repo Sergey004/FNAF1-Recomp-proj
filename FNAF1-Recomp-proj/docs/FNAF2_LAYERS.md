@@ -369,3 +369,21 @@ Verified in the harness: in TAKE CAKE the player stops at px=308 / px=758
 rects (405/400) instead of the old plain rectangle clamp; in SAVETHEM the
 left wall blocks at px=183 until the player walks down to the doorway
 (py=616), and then the room changes (h 0 -> 1).
+
+**v2.148 — the room dressing is the dump's, table driven.** The frame-19
+groups (18-30 the barriers + the blood, 41-48 the furniture, 56-66 the
+checker / the trash / "he was here", 85-89 "you cant", 96-102 the
+phantoms + the gift, 46 the fan) say which of the 5x5 rooms shows what:
+
+| vertical | h=1 | h=2 | h=3 | h=4 | h=5 |
+|---|---|---|---|---|---|
+| 1 | | | | up+left+right, blood 3, the stage | |
+| 2 | down+up+left, the dead bots | up, the checker | up+down, the trash, the checker | right, the tables, the checker | |
+| 3 | up+down+left, the tables | the checker | right+down+up, blood 4, the tables | left, blood 1+4, the checker | down+up+right, blood 4, the gift, the checker |
+| 4 | up+down+left, the tables | blood 1, the checker, the trash | up+down+right, the tables | left+down+right, "he was here" | |
+| 5 | | the fan | | | |
+
+The port NEVER drew the barriers (641/642) — the rooms had no inner walls
+— and its hard-coded prop lists were wrong for two rooms (the checker and
+the trash) and for the gift's room. The table above (HubDressOf) now
+drives both the drawing and the collision.

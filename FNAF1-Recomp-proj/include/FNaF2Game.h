@@ -22,6 +22,37 @@
 
 namespace fnaf {
 
+// v2.148: the SAVETHEM per-room dressing (the dump's frame-19 groups
+// 18-30 / 41-48 / 56-66) — which barriers, blood spots and props each of
+// the 5x5 rooms shows. The port's old hard-coded room lists were wrong
+// for two rooms (the checker and the trash).
+struct HubRoomDress {
+    unsigned char barriers;  // 1 up, 2 down, 4 left, 8 right (641/642)
+    unsigned char blood;     // 1/2/4/8 = blood 1..4 (380)
+    unsigned char props;     // 1 tables, 2 fan, 4 stage, 8 checker,
+                             // 16 trash, 32 dead bots + Active 3,
+                             // 64 he-was-here, 128 the gift
+};
+
+inline const HubRoomDress& HubDressOf(i32 v, i32 h) {
+    // [vertical-1][horizontal-1]; v = the dump's "vertical" counter,
+    // h = its "horizontal" counter. Read out of the frame-19 groups:
+    // 18-30 (the barriers + the blood), 41-48 (the furniture), 56-66
+    // (the checker / the trash / "he was here"), 85-89 (the "you cant"),
+    // 96-102 (the phantoms + the gift), 46 (the fan).
+    static const HubRoomDress kDress[5][5] = {
+        // h=1            h=2             h=3              h=4                       h=5
+        { {0,0,0},         {0,0,0},         {0,0,0},          {1|4|8, 4, 4},            {0,0,0} }, // v=1
+        { {2|1|4,0,32},     {1,0,8},         {1|2,0,16|8},     {8,0,1|8},               {0,0,0} }, // v=2
+        { {1|2|4,0,1},      {0,0,8},         {8|2|1,4,1},      {4,1|8,8},               {2|1|8,4,128} }, // v=3
+        { {1|2|4,0,1},      {0,1,8|16},      {1|2|8,0,1},      {4|2|8,0,64},            {0,0,0} }, // v=4
+        { {0,0,0},         {0,0,2},         {0,0,0},          {0,0,0},                  {0,0,0} }, // v=5
+    };
+    static const HubRoomDress kNone = { 0, 0, 0 };
+    if (v < 1 || v > 5 || h < 1 || h > 5) return kNone;
+    return kDress[v - 1][h - 1];
+}
+
 struct FNaF2Inputs {         // translated from GameInput by the module
     bool aPressed;           // confirm (edge)
     bool bPressed;           // back (edge) — v2.62: Escape mirror on the new screens

@@ -3,6 +3,19 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.148 — the SAVETHEM rooms are dressed like the dump's
+
+- **The room's inner walls (the barriers 641/642) are drawn now** — the
+  port never drew them, so the rooms had no walls at all. Which barriers
+  each room shows is read out of the frame-19 event groups (18-30).
+- **The blood spots are per room too** (four spots, the groups 18/24/25/
+  26/28) instead of two drawn everywhere.
+- **The prop lists were wrong** for two rooms (the checker is in seven
+  rooms, not four; the trash in three) and for the gift's room — the
+  dump's groups 41-48/56-66/85-102 now drive everything from one table
+  (HubDressOf), and the collision uses the same table.
+- The full room table is in docs/FNAF2_LAYERS.md.
+
 ## v2.147 — the 8-bit games collide like the original
 
 - **The collision is the dump's model now.** The frames put collision
