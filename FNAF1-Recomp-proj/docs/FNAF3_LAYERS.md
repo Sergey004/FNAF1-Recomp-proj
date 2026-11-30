@@ -143,7 +143,12 @@ Note the two "viewing" counters: the dump's `viewing` counter counts the
 **monitor** (1) and the flip transition (2), while `viewing a screen`
 counts the **screens** (the monitor and the minigames). The port's
 `m_viewing` is the monitor state, so the dump's `viewing <= 1` (the
-office OR the monitor) is `m_viewing == 0 || m_viewing == 2`.
+office OR the monitor) is `m_viewing == 0 || m_viewing == 2` — that is
+what the new feed rolls use. The older port conditions still use
+`m_viewing <= 1` (the office only) where the dump says `viewing <= 1`;
+the difference only shows while the monitor is up (the BB can be armed a
+little earlier than the port allows), and the dump's `viewing >= 2` is
+the flip transition, which the port models as its monitor state.
 
 ## The six Atari minigames (frames 19-24)
 
