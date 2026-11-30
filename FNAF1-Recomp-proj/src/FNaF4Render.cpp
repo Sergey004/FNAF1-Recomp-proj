@@ -560,14 +560,20 @@ void FNaF4Render::RenderCutscene(const FNaF4Game& game) {
     // on the console is the game's serif; the stub shows its own).
     Draw(1083, 106.0f, 66.0f, 812.0f, 158.0f, 0xFFFFFFFF);
     if (m_text && cs.lineCount > 0) {
-        // v2.154: the cutscene dialogue is Book Antiqua Regular. The dump's
-        // "talk box" Text object asks for the bank's item 10 = "LCD Solid"
-        // (h=-32, bold) — but LCD Solid is a free PC pixel font the author
-        // used on his machine; the game's own cutscene text is the serif
-        // Book Antiqua Regular (the user checked the running game), and
-        // the bank's regular Book Antiqua entries (items 2/3, h=-27/-48)
-        // are the faces the game asks for elsewhere. Labeled deviation
-        // from the dump's font index.
+        // v2.154: the cutscene dialogue is Book Antiqua Regular.
+        //
+        // Re-verified: the dump's "talk box" Text object asks for the font
+        // bank's item 10 = "LCD Solid" (h=-32, bold) — the index really
+        // IS the bank's item index (FNAF3's "extra / name" = font 5 ->
+        // Consolas and FNAF2's "Frame 1 / String 2" = font 11 -> Consolas,
+        // both checked in the running games). But "LCD Solid" is a free PC
+        // pixel font the author had installed on his Windows box; it is
+        // NOT one of the Xbox 360's system faces, so on the console the
+        // runtime substitutes a system face — and the game shows a serif:
+        // Book Antiqua Regular (the user checked the running game). The
+        // atlas carries exactly that face (fonts/Windows/BKANT.TTF = the
+        // regular weight, the same face the 360 has), so the port uses it.
+        // Labeled deviation from the dump's font index.
         FaceScope fs(m_text, FontFace::BookAntiqua);
         const char* line = Fnaf4CsLineText(cs.curLine);
         if (line)

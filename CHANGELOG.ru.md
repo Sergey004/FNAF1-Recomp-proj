@@ -15,6 +15,16 @@
 - Банк шрифтов FNAF4 (снят `CTFAK_DUMP_FONTS=1`): 0 Edwardian Script ITC,
   1 Castellar, 2/3 Book Antiqua, 4 Tahoma, 5 Wasco Sans, 6 Castellar,
   7 Tahoma, 8 Times New Roman, 9 Book Antiqua (bold), 10 LCD Solid.
+- **Индекс шрифта перепроверен.** Объект `talk box` в дампе действительно
+  просит элемент 10 банка = «LCD Solid» (индекс — это именно номер
+  элемента банка: у FNAF3 `extra / name` = font 5 -> Consolas, у FNAF2
+  `Frame 1 / String 2` = font 11 -> Consolas — обе проверены в запущенных
+  играх). Но LCD Solid это бесплатный пиксельный шрифт автора с его
+  Windows-машины — среди системных шрифтов Xbox 360 его нет, поэтому на
+  консоли рантайм подставляет системный, и в игре видна антиква:
+  **Book Antiqua Regular**. В атласе ровно этот шрифт
+  (`fonts/Windows/BKANT.TTF` = regular, тот же шрифт, что есть на 360),
+  поэтому порт использует его.
 - Попутно при проверке шрифтов: в **экстрах** FNAF4 порт вообще не рисует
   имена аниматроников — объект `String 2` в дампе показывает их
   («Nightmare Freddy», «Nightmare Bonnie», …) шрифтом **Wasco Sans**

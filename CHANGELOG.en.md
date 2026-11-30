@@ -16,6 +16,16 @@ comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
   0 Edwardian Script ITC, 1 Castellar, 2/3 Book Antiqua, 4 Tahoma,
   5 Wasco Sans, 6 Castellar, 7 Tahoma, 8 Times New Roman, 9 Book Antiqua
   (bold), 10 LCD Solid.
+- **The font index re-checked.** The dump's `talk box` really asks for
+  the bank's item 10 = "LCD Solid" (the index IS the bank's item index:
+  FNAF3's `extra / name` = font 5 -> Consolas and FNAF2's
+  `Frame 1 / String 2` = font 11 -> Consolas, both checked in the running
+  games). But LCD Solid is a free PC pixel font the author had installed
+  on his Windows box — it is not one of the Xbox 360's system faces, so
+  on the console the runtime substitutes a system face, and the game shows
+  a serif: **Book Antiqua Regular**. The atlas carries exactly that face
+  (`fonts/Windows/BKANT.TTF` = the regular weight, the same face the 360
+  has), so the port uses it.
 - Found while checking the fonts: the FNAF4 **extras** menu never drew
   the animatronic names — the dump's "String 2" object shows them
   ("Nightmare Freddy", "Nightmare Bonnie", ...) in **Wasco Sans**
