@@ -700,6 +700,17 @@ void SLModule::Tick(f32 dt) {
     m_time += dt;
 
     // ---- translate the pad ----
+    // v2.157: the official console scheme (docs/SL_MECHANICS.md §8):
+    //   LEFT stick  = walk (up = forward, down = back, left/right = sway)
+    //   LB + stick up = the scurry (the dump's Shift), LB/RB = the sway
+    //   RIGHT stick = the virtual cursor (the dump's mouse proxy)
+    //   A = the single "interact" button (the dump's Player control 16 +
+    //        the cursor over the target) and the Flash Beacon
+    //   B = back, the D-pad = the menus
+    // Before v2.157 the A button meant three different things at once (the
+    // menu confirm, the walk hold and the task fill) and the pan rode the
+    // left stick while the walk used the D-pad's edges - neither matches
+    // the retail build.
     SLInputs in;
     const bool xNow = m_services.input ? m_services.input->xHeld : false;
     in.aPressed   = m_services.input ? m_services.input->cameraToggle : false;
@@ -713,11 +724,20 @@ void SLModule::Tick(f32 dt) {
     in.leftPressed  = m_services.input ? m_services.input->cameraLeft   : false;
     in.rightPressed = m_services.input ? m_services.input->cameraRight  : false;
     if (m_services.input) {
-        in.lookDir    = m_services.input->lookDir;
-        in.flasherPressed = in.xPressed;                  // X = the flash
-        in.wHeld      = m_services.input->aHeld;          // A hold walks
-        in.aHeld      = m_services.input->aHeld;          // A hold fills
-        in.shiftHeld  = (m_services.input->rightDoorAxis > 0.5f);  // RT
+        in.moveX   = m_services.input->lookDir;      // the left stick
+        in.moveY   = m_services.input->lookDirY;
+        in.aimX    = m_services.input->aimX;         // the right stick (the cursor)
+        in.aimY    = m_services.input->aimY;
+        in.aHeld   = m_services.input->aHeld;
+        in.bHeld   = m_services.input->bHeld;
+        in.lbHeld  = m_services.input->leftShoulderHeld;
+        in.rbHeld  = m_services.input->rightShoulderHeld;
+        // the walk: the left stick up (the dump's W), the scurry: LB + up
+        // (the dump's Shift), the back: the left stick down (the dump's S)
+        in.wHeld     = (in.moveY >  0.5f);
+        in.backHeld  = (in.moveY < -0.5f);
+        in.shiftHeld = in.wHeld && in.lbHeld;
+        in.flasherPressed = in.aPressed;             // A = the Flash Beacon
     }
     m_prevX = xNow;
 

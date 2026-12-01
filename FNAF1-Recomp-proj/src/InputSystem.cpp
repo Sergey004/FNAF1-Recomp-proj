@@ -34,6 +34,8 @@ void UpdateInput(GameInput& out)
     if (XInputGetState(0, &state) != ERROR_SUCCESS) {
         out.lookDir = 0.0f;
         out.lookDirY = 0.0f;
+        out.aimX = 0.0f;
+        out.aimY = 0.0f;
         return;
     }
 
@@ -48,6 +50,20 @@ void UpdateInput(GameInput& out)
     float ly = (float)state.Gamepad.sThumbLY / 32767.0f;
     if (fabs(ly) < INPUT_DEADZONE) ly = 0.0f;
     out.lookDirY = ly;
+
+    // v2.157: the RIGHT stick — Sister Location's virtual cursor. Nothing
+    // else in the port used it (the office pan and the FNAF2 cursor ride
+    // the LEFT stick), so the new axes touch no other game.
+    float rx = (float)state.Gamepad.sThumbRX / 32767.0f;
+    if (fabs(rx) < INPUT_DEADZONE) rx = 0.0f;
+    if (rx > 1.0f) rx = 1.0f;
+    if (rx < -1.0f) rx = -1.0f;
+    out.aimX = rx;
+    float ry = (float)state.Gamepad.sThumbRY / 32767.0f;
+    if (fabs(ry) < INPUT_DEADZONE) ry = 0.0f;
+    if (ry > 1.0f) ry = 1.0f;
+    if (ry < -1.0f) ry = -1.0f;
+    out.aimY = ry;
 
     // Persistent prev states for toggle detection
     static bool lbPrev = false, rbPrev = false;
@@ -93,6 +109,7 @@ void UpdateInput(GameInput& out)
 
     bool bNow = (state.Gamepad.wButtons & XINPUT_GAMEPAD_B) != 0;
     out.back = bNow && !bPrev;
+    out.bHeld = bNow;      // v2.157: the B level (SL's "step back" hold)
     bPrev = bNow;
 
     // v2.7.11: Y button edge (PERSP tuner knob reset)

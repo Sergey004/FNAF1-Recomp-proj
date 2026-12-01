@@ -28,22 +28,33 @@
 namespace fnaf {
 
 struct SLInputs {            // translated from GameInput by the module
-    bool aPressed;           // confirm / shock buttons (edge)
+    // v2.157: the official console scheme (docs/SL_MECHANICS.md §8).
+    // The left stick walks, the right stick drives the virtual cursor,
+    // A is the single "interact" button (the dump's Fusion Player control
+    // 16 + the cursor proxy over the target), B steps back, LB/RB are the
+    // shoulder actions (LB + the stick up = the scurry, the dump's Shift).
+    bool aPressed;           // interact / confirm (edge)
     bool bPressed;           // back (edge)
     bool xPressed;           // shock/action (edge)
     bool yPressed;           // extras-heavy action (edge)
     bool lbPressed, rbPressed;
     bool upPressed, downPressed, leftPressed, rightPressed;
-    bool wHeld;              // LS up (the "walk" hold)
-    bool aHeld;              // A hold (the task fill / the flash hold)
-    bool shiftHeld;          // RT (the fast/loud walk)
-    bool flasherPressed;     // X-edge expression (Funtime flash)
-    f32  lookDir;            // pan
+    bool aHeld;              // A held (the task fill / the flash hold)
+    bool bHeld;              // B held (the "step back" hold)
+    bool lbHeld, rbHeld;     // the shoulder levels
+    bool wHeld;              // the walk hold (the LS up)
+    bool backHeld;           // the LS down (the dump's S)
+    bool shiftHeld;          // LB + the LS up (the dump's Shift = the scurry)
+    bool flasherPressed;     // A edge (the Funtime's Flash Beacon)
+    f32  moveX, moveY;       // the LEFT stick (-1..1)
+    f32  aimX, aimY;         // the RIGHT stick (-1..1) = the virtual cursor
     SLInputs() : aPressed(false), bPressed(false), xPressed(false),
                  yPressed(false), lbPressed(false), rbPressed(false),
                  upPressed(false), downPressed(false), leftPressed(false),
-                 rightPressed(false), wHeld(false), aHeld(false),
-                 shiftHeld(false), flasherPressed(false), lookDir(0.0f) {}
+                 rightPressed(false), aHeld(false), bHeld(false),
+                 lbHeld(false), rbHeld(false), wHeld(false), backHeld(false),
+                 shiftHeld(false), flasherPressed(false),
+                 moveX(0.0f), moveY(0.0f), aimX(0.0f), aimY(0.0f) {}
 };
 
 struct SLAudioHooks {
@@ -142,6 +153,29 @@ public:
     f32    GetBrkFill()   const { return m_brkFill; }
     bool   IsJumpscared() const { return m_scareT > 0.0f; }
 
+    // ---- v2.157: the virtual cursor ----
+    // The PC build moves an invisible 2x2 px proxy with the mouse and the
+    // game hit-tests it against the clickable objects (the Active collision
+    // condition); the console build moves the same proxy with the RIGHT
+    // stick. The port keeps the cursor in the 1280x720 screen space (a
+    // console pointer) and converts it into the room's own space for the
+    // hit test, so the panning rooms stay correct.
+    f32    GetCurX()      const { return m_curX; }
+    f32    GetCurY()      const { return m_curY; }
+    bool   GetCurVisible() const { return m_curVisible; }
+    void   SetCurSpeed(f32 s) { m_curSpeed = s; }
+    f32    GetCurSpeed()  const { return m_curSpeed; }
+    void   SetCurWrap(bool w) { m_curWrap = w; }
+    bool   GetCurWrap()   const { return m_curWrap; }
+    // is the cursor over one of the dump's clickable objects?
+    bool   CursorOver(i32 hotId) const;
+    // the id of the object under the cursor (SLHOT_NONE when none)
+    i32    CursorHit() const;
+    // v2.157: the audit/test hook — put the virtual cursor over one of the
+    // dump's clickable objects (the offline harness and the beat test drive
+    // the contextual interactions with it)
+    bool   DebugCursorTo(i32 hotId);
+
     // the fnaf_sl save bridge
     // v2.155: the audit hook — jump straight to a screen (the headless
     // harness captures the wave-2 frames; the game itself never calls it).
@@ -167,6 +201,13 @@ private:
     void Sfx(const char* s, bool loop, i32 ch, i32 vol);
     void SfxStop(const char* s);
     void SfxPan(i32 ch, i32 pan);
+    // v2.157: the right stick moves the virtual cursor (the console scheme)
+    void TickCursor(f32 dt, const SLInputs& in);
+    // the screen point -> the room's own space (the rooms are scaled to the
+    // window and pan sideways)
+    void ScreenToRoom(i32 screen, f32 sx, f32 sy, f32& wx, f32& wy) const;
+    // the hotspot table of the current screen
+    const void* HotTable(i32 screen, int& count) const;
     void TickWarning(f32 dt, const SLInputs& in);
     void TickTitle(const SLInputs& in);
     void TickElevator(f32 dt, const SLInputs& in);
@@ -220,6 +261,8 @@ private:
     // the walk model (docs §3): the crawl latch + progress
     i32    m_crawl;          // the 15-tick W-latch
     bool   m_wHeldOnce;      // the 2 s arm
+    bool   m_wPrev;          // the walk's previous state (the press edge)
+    bool   m_walkEdge;       // the walk was pressed this frame
     f32    m_wArmT;
     i32    m_quick;          // the "quick count" accumulator (>= 5 -> +1)
     i32    m_progress;
@@ -315,6 +358,12 @@ private:
     bool   m_custDoor[3];    // the door/vent toggles (LB/RB/Y press)
     i32    m_custWins;
     bool   m_cust8bit;       // the first-win 8-bit cutscene was played
+
+    // v2.157: the virtual cursor (the console scheme: the right stick)
+    f32    m_curX, m_curY;   // the 1280x720 screen space
+    f32    m_curSpeed;       // px/s (the "cursor speed" setting)
+    bool   m_curWrap;        // the wraparound at the screen edges
+    bool   m_curVisible;     // the screens that show the cursor sprite
 
     // the fnaf_sl save state (keys: current/intro/beat1/beat3/keycard/104)
     bool   m_saveDirty;

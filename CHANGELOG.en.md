@@ -3,6 +3,53 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.157 — the SL controls: the console scheme, the virtual cursor
+
+- **The SL now has the official console controls.** The left stick walks
+  (up = forward, down = back, left/right = sway), **LB + the stick up**
+  is the scurry (the dump's Shift), the **right stick drives a virtual
+  cursor**, **A** is the single "interact" button (the dump's Fusion
+  `Player` control 16 — the "aim at the button, then A" scheme), **B**
+  goes back and the D-pad serves the menus. Before this the A button
+  meant three different things at once (the menu confirm, the walk hold
+  and the task fill) and the pan rode the left stick while the walk used
+  the D-pad's edges — neither matches the retail build.
+- **The virtual cursor is the dump's own click model.** The PC build
+  moves an invisible 2x2 px Active with the mouse and hit-tests it
+  against the clickable objects (the Active collision condition); the
+  console build moves the same proxy with the right stick. The port
+  keeps the pointer in the screen space, converts it into the room's own
+  space and tests the very rectangles the mouse was tested against —
+  generated from the dump into `include/SLHot.h`
+  (`tools/offline/gen_slhot.py`, the hotspot boxes, because Fusion's
+  default Active collision is the SPOT).
+- The cursor is now **contextual**: the hub's vents / lights / shock
+  buttons, the elevator's buttons, the Baby's Room's exits, the Parts
+  and Service's face buttons, the custom menu's icons and Diff arrows
+  and the custom night's doors all answer the cursor + A. The cursor art
+  is the dump's `img 80` (the 25x27 "follow" hand).
+- **The Funtime Auditorium was unwinnable** — the port charged the walk
+  to Foxy's `distance` every frame and decayed it only every 30 ms; the
+  dump charges it on the **key press** (frame 10 groups 58/59) and
+  decays by 1 per **frame** (group 55). Night 3 can now be walked.
+- **The third night could not be played at all**: the vent hop sent it
+  back to the Elevator and the vent's exit back to the Hub, so the night
+  looped forever. Both follow the port's own day plan now (night 3 = the
+  right vent = the Breaker Room).
+- **Sister Location is finishable.** The headless beat test (which
+  drives the real controls) now plays from the warning screen through
+  nights 1-4 to the credits; before this it could never get past night
+  2. The test itself ticks at the real frame rate (the SL's walk model
+  is per-frame), takes "continue" at the title and holds the stick where
+  the game walks.
+- The **Parts and Service 2's chain** follows the dump's frame 19: the
+  right cheek (151), the chin (160), the module (163) and the two power
+  units (164) are the clicks; where the dump has no target object for a
+  click, any click advances the chain (labeled).
+- The Under Desk keeps its A-hold model — the dump's `eye match` spot
+  lies outside the rendered room, so there is nothing to aim at until
+  the Perspective transform is ported.
+
 ## v2.156 — the SL wave-2 screens are the dump's screens
 
 - **The wave-2 screens drew a hand-picked handful of sprites each** (the

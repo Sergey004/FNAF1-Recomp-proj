@@ -51,6 +51,31 @@ that game's own dump).
 > deliberate deviation from the dump is labelled as such in the code and in
 > the changelog.
 
+## Status (v2.157)
+
+**Latest changes (v2.157, brief):**
+
+- **Sister Location has the official console controls.** The left stick
+  walks (LB + stick up = the scurry), the **right stick drives a virtual
+  cursor**, **A** is the single "interact" button ("aim at the button,
+  then A"), B goes back, the D-pad serves the menus — the retail scheme.
+  The cursor is the dump's own click model (the PC build moved an
+  invisible 2x2 px proxy with the mouse and hit-tested it against the
+  clickable objects; the rectangles are generated from the dump into
+  `include/SLHot.h`), and the hub's vents, the elevator, the Parts and
+  Service's face buttons, the custom menu and the custom night's doors
+  are now contextual.
+- **Two SL bugs fixed on the way:** the Funtime Auditorium was
+  unwinnable (the walk was charged to Foxy's distance every frame
+  instead of on the key press, per the dump) and the third night looped
+  forever between the vent and the hub.
+- **Sister Location is finishable**: the headless beat test now plays
+  from the warning screen through nights 1-4 to the credits. Details:
+  CHANGELOG v2.157.
+
+
+---
+
 ## Status (v2.91)
 
 **Latest changes (v2.91, brief):**

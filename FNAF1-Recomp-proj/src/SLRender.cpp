@@ -74,6 +74,10 @@ static void DrawRoom(PakLoader* pak, SpriteBatch* batch,
     const f32 offX = RoomOffsetX(roomW, roomH, panX);
     for (int i = 0; i < spriteCount; ++i) {
         const SLRoomSprite& s = sprites[i];
+        // v2.157: img 80 is the game's own cursor art (the "follow" hand
+        // the dump draws in the walk rooms) — it is drawn by the gameplay
+        // now, at the virtual cursor's position.
+        if (s.img == 80) continue;
         D(pak, batch, s.img, offX + (f32)s.x * scale, (f32)s.y * scale,
           (f32)s.w * scale, (f32)s.h * scale, 0xFFFFFFFF);
     }
@@ -100,6 +104,19 @@ static void DrawRoomAnim(PakLoader* pak, SpriteBatch* batch, const SLRoomAnim& a
     if (idx < 0) idx += a.count;
     const SLRoomAnimCell& c = a.cells[idx];
     D(pak, batch, c.img, x, y, (f32)c.w * scale, (f32)c.h * scale, 0xFFFFFFFF);
+}
+
+// v2.157: the virtual cursor — the game's own pointer art (img 80, the
+// 25x27 "follow" hand the dump draws in the walk rooms, hotspot 12,13).
+// The PC build showed the OS mouse pointer instead; the console build
+// replaced it with this sprite, so the port draws it on every screen
+// that is pointer-driven (DEVIATION: the PC dump draws the art in four
+// rooms only - the Elevator, the Vent crawl, the Ballora Gallery and the
+// Funtime Auditorium - the other rooms used the invisible 2x2 proxy).
+static void DrawCursor(PakLoader* pak, SpriteBatch* batch, const SLGame& game) {
+    if (!batch || !game.GetCurVisible()) return;
+    DN(pak, batch, 80, game.GetCurX() - 12.0f, game.GetCurY() - 13.0f,
+       0xFFFFFFFF);
 }
 
 void SLRender::RenderWarning(const SLGame& game) {
@@ -176,6 +193,7 @@ void SLRender::RenderElevator(const SLGame& game, f32 time) {
     DrawRoom(m_pak, m_batch, SLElevRoomW, SLElevRoomH,
              SLElevSprites, SLElevSpriteCount, SLElevAnims, SLElevAnimCount,
              time, 0.0f, -1);
+    DrawCursor(m_pak, m_batch, game);
 }
 
 void SLRender::RenderVent(const SLGame& game) {
@@ -187,6 +205,7 @@ void SLRender::RenderVent(const SLGame& game) {
     DrawRoom(m_pak, m_batch, SLVentRoomW, SLVentRoomH,
              SLVentSprites, SLVentSpriteCount, SLVentAnims, SLVentAnimCount,
              game.GetTime(), 0.0f, -1);
+    DrawCursor(m_pak, m_batch, game);
 }
 
 void SLRender::RenderHub(const SLGame& game) {
@@ -196,6 +215,7 @@ void SLRender::RenderHub(const SLGame& game) {
     DrawRoom(m_pak, m_batch, SLHubRoomW, SLHubRoomH,
              SLHubSprites, SLHubSpriteCount, SLHubAnims, SLHubAnimCount,
              game.GetTime(), 0.0f, -1);
+    DrawCursor(m_pak, m_batch, game);
 }
 
 void SLRender::RenderBaby(const SLGame& game) {
@@ -204,6 +224,7 @@ void SLRender::RenderBaby(const SLGame& game) {
     DrawRoom(m_pak, m_batch, SLBabyRoomW, SLBabyRoomH,
              SLBabySprites, SLBabySpriteCount, SLBabyAnims, SLBabyAnimCount,
              game.GetTime(), 0.0f, -1);
+    DrawCursor(m_pak, m_batch, game);
 }
 
 void SLRender::RenderBallora(const SLGame& game, f32 time) {
@@ -228,6 +249,7 @@ void SLRender::RenderBallora(const SLGame& game, f32 time) {
         DrawRoomAnim(m_pak, m_batch, SLBalloraAnims[SLBalloraAnimDancer],
                      time, x, y, scale);
     }
+    DrawCursor(m_pak, m_batch, game);
 }
 
 void SLRender::RenderFuntime(const SLGame& game, f32 time) {
@@ -258,6 +280,7 @@ void SLRender::RenderFuntime(const SLGame& game, f32 time) {
             D(m_pak, m_batch, kSil1[fr], offX + 1028.0f * scale, 349.0f * scale,
               550.0f * scale, 650.0f * scale, 0xFFFFFFFF);
     }
+    DrawCursor(m_pak, m_batch, game);
 }
 
 void SLRender::RenderBreaker(const SLGame& game) {
@@ -279,6 +302,7 @@ void SLRender::RenderBreaker(const SLGame& game) {
             D(m_pak, m_batch, 1889, offX + 340.0f * scale, y, 557.0f * scale, 38.0f * scale,
               0xFFFFFFFF);
     }
+    DrawCursor(m_pak, m_batch, game);
 }
 
 // v2.73: the win screen composed from the dump's frame_12 layout — the
@@ -488,11 +512,13 @@ void SLRender::RenderWave2(const SLGame& game) {
         case SLGame::SCR_FINAL: {                   // frame 27
             DrawWave(m_pak, m_batch, SLFinalSprites, SLFinalSpriteCount,
                      SLFinalAnims, SLFinalAnimCount, t, 0.0f);
+            DrawCursor(m_pak, m_batch, game);        // v2.157: the pointer
             break;
         }
         case SLGame::SCR_CUSTMENU:                   // frame 29
             DrawWave(m_pak, m_batch, SLCustMenuSprites, SLCustMenuSpriteCount,
                      SLCustMenuAnims, SLCustMenuAnimCount, t, 0.0f);
+            DrawCursor(m_pak, m_batch, game);        // v2.157: the pointer
             break;
         case SLGame::SCR_CUSTWAIT:                   // frame 30
             DrawWave(m_pak, m_batch, SLCustWaitSprites, SLCustWaitSpriteCount,
@@ -501,6 +527,7 @@ void SLRender::RenderWave2(const SLGame& game) {
         case SLGame::SCR_CUSTLEVEL: {                // frame 31
             DrawWave(m_pak, m_batch, SLCustLevelSprites, SLCustLevelSpriteCount,
                      SLCustLevelAnims, SLCustLevelAnimCount, t, 0.0f);
+            DrawCursor(m_pak, m_batch, game);        // v2.157: the pointer
             break;
         }
         case SLGame::SCR_CUSTDEATH:                  // frame 32
@@ -547,6 +574,9 @@ void SLRender::RenderPS(const SLGame& game) {
         }
         if (game.GetPick() == 5)   // the module plate, pinned to the window's bottom edge
             DN(m_pak, m_batch, 619, 990.0f, 660.0f, 0xFFFFFFFF);
+        // v2.157: the virtual cursor (the console scheme: aim at a face
+        // button, then A)
+        DrawCursor(m_pak, m_batch, game);
     }
     if (m_text) {
         // v2.138: Tahoma - SL's UI face (the title/extras/credits text)
@@ -565,6 +595,7 @@ void SLRender::RenderPS(const SLGame& game) {
 
 void SLRender::RenderDesk(const SLGame& game) {
     // Under Desk (frame 13): the dark under-desk hold; the eye-match fill
+    DrawCursor(m_pak, m_batch, game);
     if (m_text) {
         // v2.138: the machine readouts are Terminal (SL's machine face)
         FaceScope fs(m_text, FontFace::Terminal);

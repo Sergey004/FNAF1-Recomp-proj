@@ -258,7 +258,100 @@ objects and a countdown; win at `goal 2` @(12661,609). Death → frame 14 → Ex
 
 ---
 
-## 9) Ambiguities & port decisions (do not guess)
+## 9) The controls — the official console scheme (v2.157)
+
+The PC build is mouse-centric: the game moves an **invisible 2x2 px Active**
+(`Active 2` / `target` / `clickpoint`) with the mouse and hit-tests it
+against the clickable objects (the Active collision condition, `(2,-4)`).
+The interactive screens all use the same shape:
+
+```
+ON  Player       cond #-4   - value 16      <- the "interact" input
+ON  "target"     cond #-4   - object "right cheek button" (objInfo 434)
+DO  "Script Event" := 152
+DO  Speaker "Snapmouse_1_clk_2"
+```
+
+`target` is the mouse proxy (frame 19 group 17 sets it `-10,-11` relative
+to `Active 2`), and the Fusion `Player` object's control state **16** is
+the publisher's "interact" binding. The console build replaces the mouse
+with the **right stick** and the click with **A**, so the port keeps a
+pointer in the 1280x720 screen space, converts it into the room's own
+space for the hit test, and draws the game's own cursor art.
+
+| action | Xbox 360 | the dump's PC input |
+|---|---|---|
+| walk forward | **Left stick up** | the W key (the crawl latch) |
+| walk back | **Left stick down** | the S key |
+| strafe / sway | **Left stick left/right**, LB/RB | the A/D keys |
+| scurry (the loud walk) | **LB + Left stick up** | Shift + W |
+| the virtual cursor | **Right stick** | the mouse |
+| interact / confirm / the Flash Beacon | **A** | the Player control 16 / the mouse click / Space |
+| back / cancel | **B** | Escape |
+| the hall lights, the monitor | **LB / RB** | — |
+| the Controlled Shock | **LB + A** | the shock button click |
+| the custom night's shortcuts | **D-pad**, the stick + A | the A/D/W/S keys |
+
+The clickable objects of every frame are generated from the dump into
+`include/SLHot.h` (`tools/offline/gen_slhot.py`): the frames' event
+groups name the objects the cursor is tested against, and the frames'
+layout tables give their rectangles — the **hotspot** rectangle, because
+Fusion's default Active collision is the SPOT (the hotspot), not the
+image. The port hit-tests exactly those rectangles.
+
+What the port does with them:
+
+* the **Hub** — the cursor over a vent (`into vent` / `into left vent` /
+  `into right vent`) + A travels; the hall lights and the shock buttons
+  answer the same way. The night decides which vent is live; the other
+  two answer "denied" like the dump's availability counters.
+* the **Elevator** — `elev button` (the ride ends) and `go forward` (the
+  doors open) are the cursor + A; the timers stay as the fallback.
+* the **Baby's Room** — `go back` / `go under desk` + A.
+* the **Parts and Service** — the cursor picks the face button (the dump's
+  five face buttons in frame 11, the right cheek / the chin / the module
+  in frame 19), A clicks it; the D-pad stays as the fallback. In frame 19
+  the dump has no target objects for the two clicks between the right
+  cheek and the chin, so there any click advances the chain (labeled).
+* the **Custom menu** — the cursor over the ten character icons picks the
+  row, the `Diff Left` / `Diff Right` arrows change the level.
+* the **Custom level** — the stick left + A closes the left door, the
+  stick right + A the right door, the D-pad up the center vent (the
+  port's LB/RB/Y keep working as the aliases).
+* the **cursor art** is the dump's own `img 80` (the 25x27 "follow" hand
+  the game draws in the walk rooms, hotspot 12,13). The PC build showed
+  the OS mouse pointer instead, so the port draws it on every
+  pointer-driven screen (a labeled difference: the PC dump draws the art
+  in four rooms only).
+
+The **Under Desk** keeps the port's A-hold model: the dump's `eye match`
+object sits outside the rendered room (the frame is 1900x1000, the spot
+is at x=2208), so there is no on-screen target to aim at until the
+Perspective transform is ported.
+
+The **cursor speed** (700 px/s) and the **wraparound** (on) are exposed
+through `SLGame::SetCurSpeed` / `SetCurWrap` — the retail build has both
+in its pause menu.
+
+### The audit findings that came with it
+
+* the **Funtime Auditorium was unwinnable**: the port added the walk's
+  cost to Foxy's `distance` every frame and decayed it only every 30 ms.
+  The dump puts the walk's cost on the **key press** (frame 10 groups
+  58/59) and decays the distance by 1 per **frame** when Foxy is not
+  approaching (group 55). With the dump's numbers the room can be walked.
+* the **third night could not be played**: the vent hop (`to vent`) sent
+  night 3 back to the Elevator and the vent's exit sent it back to the
+  Hub, so the night looped forever. Both now follow the port's own day
+  plan (night 3 = the right vent = the Breaker Room).
+* the **Parts and Service 2's chain** follows the dump's frame 19: the
+  right cheek (151), the chin (160), the module (163) and the two power
+  units (164) are the clicks; the chain's intermediate steps are the
+  dump's missing groups.
+
+---
+
+## 10) Ambiguities & port decisions (do not guess)
 
 1. **The `fade>255 → value 1` exit rows** in every room: raw param really is 1, but flow
    contradicts it (see §2). Port: route by go-to semantics; label the deviation.
