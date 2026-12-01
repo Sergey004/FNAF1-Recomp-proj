@@ -19,6 +19,19 @@ comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
   the character sprites (Bonnie 92, Chica 90, Foxy 94, Fredbear 268) are
   shown ONLY by the extras' "house map" flag (g464/g480); in the normal
   game they are never visible, so the port is right not to draw them.
+- **The SL rooms' art was checked instance by instance** against the
+  dump's FrameLayout tables; two differences turned out to be deliberate
+  (the hub's rain uses the already-faded 300 instead of the dump's 301,
+  whose runtime ink follows the camera, and the two hall lights use their
+  lit cells 380/382 instead of the frame-start 343/127) — both are
+  recorded in `docs/SL_LAYERS.md`.
+- **The SL font bank** (13 entries): Tahoma, Terminal x5, Trebuchet MS,
+  Tw Cen MT Condensed, OCR A Std, Times New Roman x2, Fixedsys. The port
+  already picks the right faces for the texts it draws (Terminal for the
+  custom rows and "CAM07", Tw Cen MT Condensed for "CUSTOM NIGHT",
+  Tahoma for the title/extras/credits, Terminal for the Fixedsys
+  "OXYGEN").
+
 - **New `docs/SL_LAYERS.md`** — the 36 SL frames, the room layer pattern,
   the raw-ms timers, the SL font bank and the death frame.
 

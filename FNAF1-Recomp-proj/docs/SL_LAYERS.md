@@ -77,6 +77,17 @@ The port draws the rooms from the dump's instance list, generated into
 `include/SLRooms.h` (`SLHubSprites` / `SLHubAnims` and the other rooms),
 and only the objects the dump leaves visible.
 
+Checked the tables against the dump instance by instance — two deliberate
+differences:
+
+* the hub's rain overlay is drawn with **300** (the dithered, mostly
+  transparent variant) instead of the dump's 301, because the dump sets
+  that object's ink per frame (the rain's alpha follows the camera); 300
+  is the same art already faded;
+* the two hall-light fixtures use their **lit** cells (380 / 382) instead
+  of the frame-start cells (343 / 127) — the dump switches them between
+  anim 0 / 12 / 13 / 14 with the lights and the shock buttons.
+
 ## The timers (raw ms)
 
 The dump's timers run from 20 ms to 150 s. The ones that shape the game:
