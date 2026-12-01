@@ -340,15 +340,23 @@ void SLRender::RenderDeath(const SLGame& game, f32 time) {
     // v2.74: the death frame's own art (frame 14: obj 361 "Active" cells
     // 1491/1482/1493/1484 full screen + obj 362 "white" 1494). The old build
     // showed a black screen with a caption.
+    // v2.155: the dump's animation speed is 50 -> 30 fps at 60 Hz (the old
+    // build ran it at 6 fps, so the death glitch crawled). The "white"
+    // overlay (1494) is NOT drawn: the frame's group 1 sets its ink to its
+    // own alterable A (0 = transparent), so at runtime it is invisible —
+    // the ctfak replay shows it white only because it skips that
+    // level-start event.
     (void)game;
     if (m_batch) {
         static const int kDeath[4] = { 1491, 1482, 1493, 1484 };
-        D(m_pak, m_batch, kDeath[(int)(time * 6.0f) % 4], 0.0f, 0.0f, 1280.0f, 720.0f,
+        D(m_pak, m_batch, kDeath[(int)(time * 30.0f) % 4], 0.0f, 0.0f, 1280.0f, 720.0f,
           0xFFFFFFFF);
     }
     if (m_text) {
         // v2.138: Tahoma - SL's own UI face (the title/extras/credits text)
         FaceScope fs(m_text, FontFace::Tahoma);
+        // DEVIATION: the dump's frame 14 has NO text object — the caption
+        // is ours (the frame gives no hint how to continue).
         m_text->DrawText(440, 420, "Press A to retry the night", 0xFF606060);
     }
 }

@@ -3,6 +3,25 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.155 — the SL audit starts: the death glitch and the layer map
+
+- **The death animation ran at 6 fps instead of 30.** The dump's frame 14
+  animates the death cells (1491/1482/1493/1484) at speed 50 — 30 fps at
+  60 Hz — so the old build made the death glitch crawl.
+- **The white overlay stays undrawn on purpose.** The frame's group 1
+  sets the `white` object's ink (1494) to its own alterable A, which is 0
+  = transparent, so at runtime it is invisible; the ctfak replay paints
+  it white only because it skips that level-start event.
+- **The death caption is labeled as a deviation** — the dump's frame 14
+  has no text object at all.
+- **The FNAF4 zone tiles are resolved: they are invisible markers.** The
+  zone objects (the living room / the halls / the kitchen, img 58/284) and
+  the character sprites (Bonnie 92, Chica 90, Foxy 94, Fredbear 268) are
+  shown ONLY by the extras' "house map" flag (g464/g480); in the normal
+  game they are never visible, so the port is right not to draw them.
+- **New `docs/SL_LAYERS.md`** — the 36 SL frames, the room layer pattern,
+  the raw-ms timers, the SL font bank and the death frame.
+
 ## v2.154 — the FNAF4 cutscene text is Book Antiqua Regular
 
 - **The cutscene dialogue now uses Book Antiqua** (and the ending's
