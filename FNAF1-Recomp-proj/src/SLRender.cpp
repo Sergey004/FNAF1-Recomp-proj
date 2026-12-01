@@ -8,6 +8,7 @@
 #include "SLRender.h"
 #include "SLGame.h"
 #include "SLRooms.h"
+#include "SLWave.h"   // v2.155: the generated wave-2 instance lists
 #include "PakLoader.h"
 #include "SpriteBatch.h"
 #include "TextRenderer.h"
@@ -443,88 +444,79 @@ void SLRender::RenderHold(const char* caption) {
 // 29 custom menu, 30 custom please wait, 31 custom level, 32 custom death,
 // 33 custom night win, 34 custom 8-bit cutscene, 35 final cutscene.
 // Frame 28 (the keypad) exports NO instances — it stays black (labeled).
+// v2.155: the wave-2 screens are drawn from the dump's own instance list
+// (include/SLWave.h): the sprites first, then the animated objects (each
+// cell at the object's place, `speed x 0.6` fps at 60 Hz).
+static void DrawWave(PakLoader* pak, SpriteBatch* batch,
+                     const SLWaveInst* sprites, int spriteCount,
+                     const SLWaveAnim* anims, int animCount,
+                     f32 time, f32 panX) {
+    if (!batch) return;
+    for (int i = 0; i < spriteCount; ++i) {
+        const SLWaveInst& s = sprites[i];
+        D(pak, batch, s.img, s.x - panX, (f32)s.y, (f32)s.w, (f32)s.h, 0xFFFFFFFF);
+    }
+    for (int i = 0; i < animCount; ++i) {
+        const SLWaveAnim& a = anims[i];
+        if (!a.cells || a.count <= 0) continue;
+        int idx = (int)(time * a.fps) % a.count;
+        if (idx < 0) idx += a.count;
+        const SLWaveAnimCell& c = a.cells[idx];
+        D(pak, batch, c.img, c.x - panX, (f32)c.y, (f32)c.w, (f32)c.h, 0xFFFFFFFF);
+    }
+}
+
 void SLRender::RenderWave2(const SLGame& game) {
+    // v2.155: the wave-2 screens are the dump's own instance lists now
+    // (include/SLWave.h) — the old build drew a hand-picked handful of
+    // sprites per frame (the custom night's backdrop alone is 180 tiles).
     const f32 t = game.GetTime();
     if (!m_batch) return;
     switch (game.GetScreen()) {
-        case SLGame::SCR_CUTN4: {                    // frame 16
-            static const int kAct[5] = { 299, 302, 305, 305, 305 };
-            D(m_pak, m_batch, kAct[(int)(t * 6.0f) % 5], 1376.0f, 256.0f, 100.0f, 100.0f,
-              0xFFFFFFFF);
-            D(m_pak, m_batch, 313, 1762.0f, -27.0f, 800.0f, 800.0f, 0xFFFFFFFF);  // Ballora
-            D(m_pak, m_batch, 874, 999.0f, 666.0f, 2000.0f, 630.0f, 0xFFFFFFFF);
-            D(m_pak, m_batch, 842, 1248.0f, 480.0f, 1600.0f, 600.0f, 0xFFFFFFFF); // scooper
+        case SLGame::SCR_CUTN4:                     // frame 16
+            DrawWave(m_pak, m_batch, SLCutN4Sprites, SLCutN4SpriteCount,
+                     SLCutN4Anims, SLCutN4AnimCount, t, 0.0f);
             break;
-        }
         case SLGame::SCR_INTRO4:                    // frame 17
-            D(m_pak, m_batch, 1252, 0.0f, 0.0f, 1280.0f, 3000.0f, 0xFFFFFFFF);
-            D(m_pak, m_batch, 296, 0.0f, 0.0f, 1280.0f, 720.0f, 0xFFFFFFFF);
+            DrawWave(m_pak, m_batch, SLIntro4Sprites, SLIntro4SpriteCount,
+                     SLIntro4Anims, SLIntro4AnimCount, t, 0.0f);
             break;
         case SLGame::SCR_GAME8BIT:                   // frame 26
-            D(m_pak, m_batch, 1692, 0.0f, 0.0f, 300.0f, 300.0f, 0xFFFFFFFF);
-            D(m_pak, m_batch, 1571, 2657.0f, 127.0f, 250.0f, 250.0f, 0xFFFFFFFF);
+            DrawWave(m_pak, m_batch, SLBaby8Sprites, SLBaby8SpriteCount,
+                     SLBaby8Anims, SLBaby8AnimCount, t, 0.0f);
             break;
-        case SLGame::SCR_FINAL: {                    // frame 27
-            static const int kRoom[5] = { 2023, 2009, 2025, 2011, 2012 };
-            D(m_pak, m_batch, kRoom[(int)(t * 4.0f) % 5], 0.0f, 0.0f, 1900.0f, 800.0f,
-              0xFFFFFFFF);
-            D(m_pak, m_batch, 1876, 780.0f, -2.0f, 317.0f, 215.0f, 0xFFFFFFFF);  // vent door
-            D(m_pak, m_batch, 1866, 1874.0f, 6.0f, 339.0f, 800.0f, 0xFFFFFFFF);  // right door
-            D(m_pak, m_batch, 1472, 0.0f, 0.0f, 339.0f, 800.0f, 0xFFFFFFFF);      // left door
-            D(m_pak, m_batch, 1464, 405.0f, 468.0f, 51.0f, 56.0f, 0xFFFFFFFF);   // button
+        case SLGame::SCR_FINAL: {                   // frame 27
+            DrawWave(m_pak, m_batch, SLFinalSprites, SLFinalSpriteCount,
+                     SLFinalAnims, SLFinalAnimCount, t, 0.0f);
             break;
         }
         case SLGame::SCR_CUSTMENU:                   // frame 29
-            for (int i = 0; i < 8; ++i)
-                D(m_pak, m_batch, 2046, -34.0f + 75.0f * i, -13.0f, 75.0f, 75.0f, 0xFFFFFFFF);
-            D(m_pak, m_batch, 2253, 1025.0f, 599.0f, 197.0f, 50.0f, 0xFFFFFFFF); // ready
+            DrawWave(m_pak, m_batch, SLCustMenuSprites, SLCustMenuSpriteCount,
+                     SLCustMenuAnims, SLCustMenuAnimCount, t, 0.0f);
             break;
         case SLGame::SCR_CUSTWAIT:                   // frame 30
-            D(m_pak, m_batch, 2300, 1229.0f, 670.0f, 50.0f, 50.0f, 0xFFFFFFFF);
-            D(m_pak, m_batch, 1462, 610.0f, 326.0f, 25.0f, 27.0f, 0xFFFFFFFF);
+            DrawWave(m_pak, m_batch, SLCustWaitSprites, SLCustWaitSpriteCount,
+                     SLCustWaitAnims, SLCustWaitAnimCount, t, 0.0f);
             break;
         case SLGame::SCR_CUSTLEVEL: {                // frame 31
-            static const int kRoom[5] = { 2023, 2009, 2025, 2011, 2012 };
-            D(m_pak, m_batch, kRoom[(int)(t * 4.0f) % 5], 0.0f, 0.0f, 1900.0f, 800.0f,
-              0xFFFFFFFF);
-            D(m_pak, m_batch, 1876, 780.0f, -2.0f, 317.0f, 215.0f, 0xFFFFFFFF);
-            D(m_pak, m_batch, 1866, 1874.0f, 6.0f, 339.0f, 800.0f, 0xFFFFFFFF);
-            D(m_pak, m_batch, 1472, 0.0f, 0.0f, 339.0f, 800.0f, 0xFFFFFFFF);
-            D(m_pak, m_batch, 1464, 1465.0f, 448.0f, 51.0f, 56.0f, 0xFFFFFFFF);
-            D(m_pak, m_batch, 39, 48.0f, 46.0f, 1175.0f, 630.0f, 0xFFFFFFFF);      // the room
+            DrawWave(m_pak, m_batch, SLCustLevelSprites, SLCustLevelSpriteCount,
+                     SLCustLevelAnims, SLCustLevelAnimCount, t, 0.0f);
             break;
         }
         case SLGame::SCR_CUSTDEATH:                  // frame 32
             D(m_pak, m_batch, 1491, 0.0f, 0.0f, 1280.0f, 720.0f, 0xFFFFFFFF);
             break;
-        case SLGame::SCR_CUSTWIN: {                  // frame 33
-            static const int kFx[45] = { 873 };
-            for (int i = 0; i < 45; ++i) {
-                static const f32 kX[45] = { 179,291,403,515,627,739,851,963,1105,
-                                             205,317,429,541,653,765,877,989,1101,
-                                             179,291,403,515,627,739,851,963,1075,
-                                             133,233,345,457,569,681,793,905,1017,
-                                             219,331,443,555,667,779,891,1003,1115 };
-                static const f32 kY[45] = { 113,113,113,113,113,113,113,113,181,
-                                             255,255,255,255,255,255,255,255,255,
-                                             337,337,337,337,337,337,337,337,337,
-                                             191,173,173,173,173,173,173,173,173,
-                                             397,397,397,397,397,397,397,397,397 };
-                DN(m_pak, m_batch, kFx[0], kX[i], kY[i], 0xFFFFFFFF);
-            }
-            DN(m_pak, m_batch, 1223, 441.0f, 228.0f, 0xFFFFFFFF);
-            DN(m_pak, m_batch, 1189, 501.0f, 328.0f, 0xFFFFFFFF);
+        case SLGame::SCR_CUSTWIN:                    // frame 33
+            DrawWave(m_pak, m_batch, SLCustWinSprites, SLCustWinSpriteCount,
+                     SLCustWinAnims, SLCustWinAnimCount, t, 0.0f);
             break;
-        }
         case SLGame::SCR_CUST8BIT:                   // frame 34
-            D(m_pak, m_batch, 3254, 0.0f, 0.0f, 600.0f, 300.0f, 0xFFFFFFFF);
-            D(m_pak, m_batch, 3279, 0.0f, 0.0f, 250.0f, 40.0f, 0xFFFFFFFF);
-            D(m_pak, m_batch, 3250, 1116.0f, 289.0f, 46.0f, 226.0f, 0xFFFFFFFF);  // peek 1
-            D(m_pak, m_batch, 3251, 1470.0f, 316.0f, 54.0f, 238.0f, 0xFFFFFFFF);  // peek 2
+            DrawWave(m_pak, m_batch, SLCust8Sprites, SLCust8SpriteCount,
+                     SLCust8Anims, SLCust8AnimCount, t, 0.0f);
             break;
         case SLGame::SCR_FINALCS:                    // frame 35
-            D(m_pak, m_batch, 2799, 1076.0f, 10.0f, 1280.0f, 720.0f, 0xFFFFFFFF);
-            D(m_pak, m_batch, 1585, 694.0f, 634.0f, 32.0f, 32.0f, 0xFFFFFFFF);
+            DrawWave(m_pak, m_batch, SLFinalCutSprites, SLFinalCutSpriteCount,
+                     SLFinalCutAnims, SLFinalCutAnimCount, t, 0.0f);
             break;
         default:
             break;

@@ -143,6 +143,9 @@ public:
     bool   IsJumpscared() const { return m_scareT > 0.0f; }
 
     // the fnaf_sl save bridge
+    // v2.155: the audit hook — jump straight to a screen (the headless
+    // harness captures the wave-2 frames; the game itself never calls it).
+    void DebugJump(i32 screen) { m_screen = (Screen)screen; m_cardT = 0.0f; }
     void ApplyProgressSL(const Progress::GameProgressSL& p);
     void FillProgressSL(Progress::GameProgressSL& p) const;
     bool ConsumeSaveDirty() { const bool d = m_saveDirty; m_saveDirty = false; return d; }

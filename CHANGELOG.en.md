@@ -3,6 +3,22 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.156 — the SL wave-2 screens are the dump's screens
+
+- **The wave-2 screens drew a hand-picked handful of sprites each** (the
+  custom night's backdrop alone is an 18x10 grid of 180 squares, the 8-bit
+  Baby Game 48 tiles, the Final Encounter 30 objects). They are now the
+  dump's own instance lists, generated into `include/SLWave.h`
+  (`tools/offline/gen_slwave.py`): the sprites at their top-left corners
+  with the images' natural sizes, and the animated objects with every
+  cell at the object's place (`speed x 0.6` fps at 60 Hz).
+- The screens that still need their camera: the intro (frame 17, the
+  1280x3000 scrolling card), the 8-bit Baby Game (frame 26, 12800 px
+  wide) and the final cutscene (frame 35) — their art is off-screen at
+  the frame start, so they need the frames' scroll objects.
+- The headless harness can now jump to the wave-2 frames
+  (`SLGame::DebugJump`) so they can be captured and compared.
+
 ## v2.155 — the SL audit starts: the death glitch and the layer map
 
 - **The death animation ran at 6 fps instead of 30.** The dump's frame 14
