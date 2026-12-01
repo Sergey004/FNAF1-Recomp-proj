@@ -136,6 +136,29 @@ the atlas substitutes the Terminal raster face), the Breaker Room's
 "Obsv.2" = **Times New Roman** (font 9), the 8-bit game's key guide =
 **Terminal** (font 5).
 
+## The wave-2 screens (frames 16/17/26/27/29/30/31/33/34/35)
+
+Their static art is the dump's own instance list, generated into
+`include/SLWave.h` (`tools/offline/gen_slwave.py`):
+
+| frame | screen | sprites | animated objects |
+|---|---|---|---|
+| 16 | Night 4 | 12 | 27 |
+| 17 | intro | 4 | 0 |
+| 26 | 8-bit Baby Game | 48 | 52 |
+| 27 | Final Encounter | 30 | 4 |
+| 29 | Custom menu | 220 (the 18x10 square grid + the rows) | 4 |
+| 30 | custom please wait | 1 | 0 |
+| 31 | custom level | 45 | 8 |
+| 33 | custom night win | 2 | 3 |
+| 34 | custom 8-bit cutscene | 2 | 11 |
+| 35 | Final Cutscene | 6 | 0 |
+
+Three of them still need their camera: the intro (the 1280x3000
+scrolling card), the 8-bit Baby Game (12800 px wide) and the final cutscene
+— their art sits outside the frame at the start, so the frames' scroll
+objects have to move it.
+
 ## The death frame (14)
 
 Two objects: the `Active` (361) = the death art cells
