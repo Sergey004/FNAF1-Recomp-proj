@@ -141,6 +141,7 @@ void SLGame::ResetToTitle() {
     m_saveDirty = false;
     m_current = 1;
     m_intro = false;
+    m_night2Checkpoint = false;
     m_beat1 = false;
     m_beat3 = false;
     m_keycard = false;
@@ -531,19 +532,23 @@ void SLGame::TickTitle(const SLInputs& in) {
     if (in.aPressed) {
         switch (m_optionSelected) {
             case 0:                                       // new game
+                // v2.158: the dump's frame 1 groups 46/50 — a new game
+                // writes "current" := 1 and sets the night counter; the
+                // unlock flags (beat1/beat3/keycard/104/intro) SURVIVE
+                // it, only the Warning-frame Delete wipes them.  The old
+                // build cleared the keycard and the intro here.
                 m_current = 1;
                 m_night = 1;
                 m_started = true;
-                m_intro = false;
-                m_keycard = false;
-                m_endsceneno = 0;
-                m_star104 = false;
                 m_saveDirty = true;
                 SfxStop("snd_Gradual Liquidation");
                 NightStart();
                 break;
             case 1:                                       // continue
-                m_night = m_current < 1 ? 1 : m_current;
+                // the dump's frame 1 groups 61/62: the loaded night is
+                // clamped to 1..5 (and the INI rewritten with it — the
+                // clamp happens in ApplyProgressSL, at the title's boot)
+                m_night = m_current < 1 ? 1 : (m_current > 5 ? 5 : m_current);
                 m_started = true;
                 SfxStop("snd_Gradual Liquidation");
                 NightStart();
@@ -582,6 +587,7 @@ void SLGame::NightStart() {
     m_foxyDist = 0;
     m_notch = 0;
     m_ventGoing = 0;
+    m_night2Checkpoint = false;   // v2.158: the per-night checkpoint
     m_elevatorState = 0;
     m_elevatorT = 0.0f;
     m_elevButtonT = 0.0f;
@@ -814,6 +820,11 @@ void SLGame::TickVent(f32 dt, const SLInputs& in) {
 // ------------------------------------------------------------
 
 void SLGame::TickBallora(f32 dt, const SLInputs& in) {
+    // v2.158: the dump's frame 8 group 80 sets "night 2 checkpoint" := 1
+    // on the room's first tick - a night-2 death AFTER the Ballora
+    // resumes the night (the Script Event 81), a death BEFORE it ends the
+    // night (the game over -> the win night).
+    m_night2Checkpoint = true;
     // the arm latch (G2): W held once after 2 s arms the crawl
     if (!m_wHeldOnce) {
         m_wArmT += dt;
@@ -1505,29 +1516,65 @@ void SLGame::TickGirlVoice(f32 dt) {
 // ------------------------------------------------------------
 
 void SLGame::TickDeath(f32 dt, const SLInputs& in) {
-    (void)dt;
-    // game over -> the resume presets per night (docs §6: n2 -> 81,
-    // n3 -> 111, n4 -> 57 + intro, n5 -> 512)
-    if (in.aPressed || m_cardT >= 5.0f) {
-        m_cardT = 0.0f;
-        static const i32 kResume[5] = { 81, 111, 57, 512 };
-        const i32 resume = kResume[m_current < 2 ? 0 : (m_current > 5 ? 3 : m_current - 2)];
-        if (m_current >= 4) m_intro = true;             // the night-4 marker
-        NightStart();
-        // v2.74: the resume preset must be applied AFTER NightStart() —
-        // NightStart overwrites m_scriptEvent with the night's normal start.
-        m_scriptEvent = resume;
-    }
+    // v2.158: the dump's frame 14 ("death") is the 8-bit Baby Game's death
+    // (frame 26 -> frame 14, and its router: the "planned death" -> the
+    // Girl Voice, the "random" == 1 -> the Final Encounter).  A room
+    // death goes STRAIGHT to the game over (frame 15) and resumes from
+    // there - the port used this screen for the room deaths (it showed
+    // the 8-bit glitch art between the game over and the resume).
+    (void)in;
     m_cardT += dt;
 }
 
+void SLGame::ResumeFromDeath() {
+    // v2.158: the resume table is the dump's frame 15 ("game over")
+    // groups 19-23, read literally:
+    //   night 2 + no checkpoint -> frame 12 (the WIN NIGHT - the night
+    //     ends even though you died)
+    //   night 2 + the checkpoint -> the Script Event 81 -> the load
+    //   night 3 -> 111, night 4 -> 57 + the intro card, night 5 -> 512
+    // The checkpoint ("night 2 checkpoint") is set when the Ballora
+    // Gallery is entered (frame 8 group 80).
+    if (m_night == 2 && !m_night2Checkpoint) {
+        // the dump's frame 15 group 19: a night-2 death before the
+        // Ballora Gallery jumps to the win night (the night's end)
+        m_screen = SCR_WINNIGHT;
+        m_winT = 0.0f;
+        Sfx("snd_Jingle_4b", false, 7, 100);            // the win jingle (ch7)
+        Sfx("snd_pop3", false, 2, 100);                  // the dump's frame 12
+        Sfx("snd_pop4", false, 6, 100);
+        return;
+    }
+    // the dump's frame 15: the runtime night picks the preset
+    // (2 -> 81, 3 -> 111, 4 -> 57, 5 -> 512)
+    static const i32 kResume[6] = { 0, 0, 81, 111, 57, 512 };
+    const i32 resume = kResume[(m_night < 1) ? 1 : (m_night > 5 ? 5 : m_night)];
+    NightStart();
+    // v2.74: the resume preset must be applied AFTER NightStart() —
+    // NightStart overwrites m_scriptEvent with the night's normal start.
+    m_scriptEvent = resume;
+    if (m_night == 4) {
+        // the dump's frame 15 group 22: the night-4 death resumes at
+        // the intro card (frame 17) - not at the elevator
+        m_screen = SCR_INTRO4;
+        m_cardT = 0.0f;
+        SfxStop("snd_elevator ride loop");
+        SfxStop("snd_fanv4");
+        SfxStop("snd_elevator idle v2");
+    }
+}
+
 void SLGame::TickGameOver(f32 dt, const SLInputs& in) {
-    // frame 15: caught -> hold; A -> back to the resume. v2.74: the dump's
-    // hold is a one-shot 20000 ms = 20 s (was 5 s).
+    // frame 15 "game over": the black screen; the click / Enter / Escape
+    // (the dump's groups 14/15/17) or the 20 s timer (group 16) starts the
+    // fade, and the resume routes fire when the fade is done (the groups
+    // 19-23).  v2.158: the port used to show the 8-bit death art (the
+    // dump's frame 14) between here and the resume - the original goes
+    // straight from the game over to the resume.
     m_cardT += dt;
     if (in.aPressed || in.bPressed || m_cardT >= 20.0f) {
         m_cardT = 0.0f;
-        m_screen = SCR_DEATH;
+        ResumeFromDeath();
     }
 }
 
@@ -1537,8 +1584,13 @@ void SLGame::TickGameOver(f32 dt, const SLInputs& in) {
 // ------------------------------------------------------------
 
 void SLGame::ApplyProgressSL(const Progress::GameProgressSL& p) {
-    // v2.74: the night counter goes up to 6 (the finale), not 5.
-    m_current = p.current < 1 ? 1 : (p.current > 6 ? 6 : p.current);
+    // v2.158: the dump's frame 1 groups 61/62 clamp the loaded night to
+    // 1..5 and REWRITE the INI with the clamped value (the runtime
+    // counter may still reach 6 during the finale — the clamp is on the
+    // saved night only).  The old build kept 6 in the save.
+    const i32 clamped = p.current < 1 ? 1 : (p.current > 5 ? 5 : p.current);
+    if (clamped != p.current) m_saveDirty = true;
+    m_current = clamped;
     m_intro = p.intro;
     m_beat1 = p.beat1;
     m_beat3 = p.beat3;
@@ -1576,6 +1628,14 @@ void SLGame::WipeSave() {
 // INTRO4 (frame 17 "intro"): the night-4 card -> P&S (17 -> 11).
 // ------------------------------------------------------------
 void SLGame::TickIntro4(f32 dt, const SLInputs& in) {
+    // v2.158: the dump's frame 17 writes the INI "intro" := 1 (the
+    // first-launch monologue was seen) - the port wrote it only on a
+    // night-4 death, so a normal night-4 run replayed the monologue on
+    // the next boot.
+    if (m_cardT == 0.0f) {
+        m_intro = true;
+        m_saveDirty = true;
+    }
     m_cardT += dt;
     if (m_cardT >= 2.5f || in.aPressed) {
         m_screen = SCR_PS;                     // TRANSITIONS: 17 -> 11

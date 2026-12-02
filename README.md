@@ -51,6 +51,27 @@ that game's own dump).
 > deliberate deviation from the dump is labelled as such in the code and in
 > the changelog.
 
+## Status (v2.158)
+
+**Latest changes (v2.158, brief):**
+
+- **Every resume path was audited against the dumps** and written up in
+  `docs/RESUME.md` (the INI keys per game, what the continue restores,
+  what a death resumes).
+- **Sister Location now resumes exactly where the save says:** the title
+  reads the INI `sl`, clamps the night to 1..5 and rewrites the file; a
+  new game keeps the unlocks (only the Delete cheat wipes them, as in
+  the original); a night-2 death before the Ballora ends the night (the
+  win screen — the dump's "night 2 checkpoint"), the other nights
+  resume with their Script Event (81 / 111 / 57 / 512) and the night-4
+  death resumes at the intro card.
+- The rest already matched the original (FNAF1/2 continue with the
+  saved night, FNAF4 with the saved cutscene scene, FNAF World with the
+  file slot). Details: CHANGELOG v2.158.
+
+
+---
+
 ## Status (v2.157)
 
 **Latest changes (v2.157, brief):**

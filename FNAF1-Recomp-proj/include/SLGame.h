@@ -175,6 +175,9 @@ public:
     // dump's clickable objects (the offline harness and the beat test drive
     // the contextual interactions with it)
     bool   DebugCursorTo(i32 hotId);
+    // v2.158: the audit/test hook — kill the player (the jumpscare clock),
+    // so the harness can exercise the death -> resume route
+    void   DebugScare(i32 img = 0) { m_scareT = 0.001f; m_scareImg = img; }
 
     // the fnaf_sl save bridge
     // v2.155: the audit hook — jump straight to a screen (the headless
@@ -228,6 +231,9 @@ private:
     void TickGirlVoice(f32 dt);
     void TickDeath(f32 dt, const SLInputs& in);
     void TickGameOver(f32 dt, const SLInputs& in);
+    // v2.158: the resume routes (the dump's frame 15 groups 19-23) - the
+    // game over hands over to this, not to a separate death screen
+    void ResumeFromDeath();
     void TickLoad(f32 dt);
     // v2.91 finale wave (frames 17/27/29-35)
     void TickIntro4(f32 dt, const SLInputs& in);   // the night-4 card -> P&S
@@ -370,6 +376,11 @@ private:
     i32    m_current;        // INI current (the night 1..5 the save holds)
     bool   m_intro;          // INI intro (night-4 intro seen)
     bool   m_beat1, m_beat3; // extras / custom unlocked
+    // v2.158: the dump's "night 2 checkpoint" (frame 8 group 80 sets it
+    // when the Ballora Gallery is entered) - the game over routes a
+    // night-2 death BEFORE the checkpoint to the win night instead of
+    // resuming the night
+    bool   m_night2Checkpoint;
     bool   m_keycard;        // star 2
     i32    m_endsceneno;
     bool   m_star104;

@@ -371,18 +371,15 @@ void SLRender::RenderDeath(const SLGame& game, f32 time) {
     // own alterable A (0 = transparent), so at runtime it is invisible —
     // the ctfak replay shows it white only because it skips that
     // level-start event.
+    // v2.158: the frame IS the 8-bit Baby Game's death (frame 26 -> 14),
+    // not the room death's screen - the rooms go to the game over
+    // (frame 15) and resume from there.  The caption is gone with it:
+    // the dump's frame 14 has no text object at all.
     (void)game;
     if (m_batch) {
         static const int kDeath[4] = { 1491, 1482, 1493, 1484 };
         D(m_pak, m_batch, kDeath[(int)(time * 30.0f) % 4], 0.0f, 0.0f, 1280.0f, 720.0f,
           0xFFFFFFFF);
-    }
-    if (m_text) {
-        // v2.138: Tahoma - SL's own UI face (the title/extras/credits text)
-        FaceScope fs(m_text, FontFace::Tahoma);
-        // DEVIATION: the dump's frame 14 has NO text object — the caption
-        // is ours (the frame gives no hint how to continue).
-        m_text->DrawText(440, 420, "Press A to retry the night", 0xFF606060);
     }
 }
 

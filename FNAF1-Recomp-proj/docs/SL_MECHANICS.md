@@ -351,7 +351,18 @@ in its pause menu.
 
 ---
 
-## 10) Ambiguities & port decisions (do not guess)
+## 10) The save and the resume (v2.158) — see `docs/RESUME.md`
+
+The INI `sl` and every "continue" of every game are documented in
+`docs/RESUME.md`. For SL in short: the title reads `current` /
+`beat1` / `keycard` / `beat3` / `104` and clamps the night to 1..5; a
+new game writes only `current` := 1 (the unlocks survive it); the death
+→ game over → resume follows the dump's frame-15 table — the night-2
+checkpoint (set when the Ballora Gallery is entered) sends the death to
+the win night, the other nights resume with the Script Event 81 / 111 /
+57 / 512, and the night-4 death resumes at the intro card.
+
+## 11) Ambiguities & port decisions (do not guess)
 
 1. **The `fade>255 → value 1` exit rows** in every room: raw param really is 1, but flow
    contradicts it (see §2). Port: route by go-to semantics; label the deviation.

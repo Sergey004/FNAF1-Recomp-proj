@@ -3,6 +3,35 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.158 — the saves and the resumes: what the original does
+
+- **Every resume path in the port was audited against the dumps** and
+  written up in `docs/RESUME.md` (the INI keys per game, what the
+  continue restores, what the death resumes).
+- **Sister Location now resumes exactly where the save says.**
+  The title reads the INI `sl` (`current`, `beat1`, `keycard`, `beat3`,
+  `104`), **clamps the night to 1..5** and rewrites the file with the
+  clamped value (the dump's frame 1 groups 61/62) — the port kept a 6
+  in the save.
+- **A new game no longer wipes the unlocks.** The dump's frame 1 groups
+  46/50 write only `current` := 1; the port also cleared the keycard,
+  the night-4 intro and the star. Only the Warning frame's Delete cheat
+  wipes them (as in the original).
+- **The death → resume now follows the dump's frame-15 table:** a
+  night-2 death **before** the Ballora Gallery ends the night (the win
+  screen — the "night 2 checkpoint" counter, set in frame 8), a death
+  after it resumes the night with the Script Event 81, the other nights
+  with 111 / 512, and the **night-4 death resumes at the intro card**
+  (the Script Event 57) instead of the elevator.
+- **The 8-bit death glitch is no longer shown on every death.** The
+  dump's frame 14 is the **8-bit Baby Game's** death screen (frame 26
+  routes there); the rooms die into frame 15 "game over" and resume from
+  there. The port used to play the frame-14 art between the game over
+  and the resume.
+- The resume is covered by a new headless check (`beat slresume`): the
+  continue from a saved night 3, the night-2 checkpoint, the night-2
+  resume and the night-4 route.
+
 ## v2.157 — the SL controls: the console scheme, the virtual cursor
 
 - **The SL now has the official console controls.** The left stick walks
