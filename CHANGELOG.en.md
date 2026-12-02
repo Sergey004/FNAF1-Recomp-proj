@@ -36,6 +36,12 @@ comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
   extras' names).
 - **The extras' names use the dump's own colour** — (139,0,0), a dark
   red (the CTF paragraph colour), not white.
+- **The Xbox build: the empty arrays in `SLWave.h` are gone.** Three
+  frames have no animated objects, so the generator wrote
+  `static const SLWaveAnim ...[] = { };` — MSVC rejects a zero-sized
+  array (C2466) where GCC accepts it, and the build stopped there. The
+  tables now carry one dummy row each (the count stays 0, so nothing is
+  ever drawn from them).
 
 ## v2.159 — the missing save slots, the save keys and the prologue
 

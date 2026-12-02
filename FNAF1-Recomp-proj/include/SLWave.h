@@ -1063,6 +1063,7 @@ static const SLWaveInst SLIntro4Sprites[] = {
 };
 static const int SLIntro4SpriteCount = 4;
 static const SLWaveAnim SLIntro4Anims[] = {
+    { 0, 0, 0.0f },
 };
 static const int SLIntro4AnimCount = 0;
 
@@ -1859,6 +1860,7 @@ static const SLWaveInst SLCustWaitSprites[] = {
 };
 static const int SLCustWaitSpriteCount = 1;
 static const SLWaveAnim SLCustWaitAnims[] = {
+    { 0, 0, 0.0f },
 };
 static const int SLCustWaitAnimCount = 0;
 
@@ -2409,6 +2411,7 @@ static const SLWaveInst SLFinalCutSprites[] = {
 };
 static const int SLFinalCutSpriteCount = 7;
 static const SLWaveAnim SLFinalCutAnims[] = {
+    { 0, 0, 0.0f },
 };
 static const int SLFinalCutAnimCount = 0;
 
