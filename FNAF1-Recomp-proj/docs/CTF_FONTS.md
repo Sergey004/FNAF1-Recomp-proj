@@ -132,9 +132,7 @@ every game).
 
 | game | what the port draws | face | the dump's object |
 |---|---|---|---|
-| FNAF1 | the title block, the version string | Lucida Sans Unicode | `title / String` (font 1) |
-| FNAF1 | the night rows, "SELECT NIGHT" | LCD Solid | `what day / String` (font 0) |
-| FNAF1 | the menu rows, the hints | Consolas | `Frame 1 / String 2` ("Night") |
+| FNAF1 | the title, the night card, the menu rows | **the dump's own bitmaps** (its `Text` objects are off-screen — see below) | `title / String` (font 1, at y=-246), `what day / String` (font 0, at y=-492), `Frame 1 / String 2` ("Night", at y=-138) |
 | FNAF2 | the custom-mode preset names | OCR A Extended | `customize / mode` (font 13) |
 | FNAF3 | the vent-map hint | 5Computers In Love | the game's dominant face (10/15) |
 | FNAF3 | the extras animatronic names | Consolas | `extra / name` (font 5) |
@@ -156,6 +154,38 @@ Two faces the games ask for are **not** in the atlas, with a substitute:
 |---|---|---|
 | Fixedsys | Terminal | SL's `custom level` object asks for Fixedsys; the atlas carries the Terminal raster face (the same 8 px machine grid) |
 | Systemo Linotypeull | Times New Roman | FNAF World's broken font name — the runtime cannot resolve it either, so the version string falls back to the title screen's other face |
+
+### The atlas coverage check (v2.159)
+
+There is **no system font on the Xbox 360 XDK** (no GDI, no `ID3DXFont`),
+so every piece of live text in the port is drawn from the baked atlas
+(`include/font_atlas.h` → `TextRenderer` → glyph quads). Checked game by
+game:
+
+* the `FontFace` enum in `TextRenderer.h` lists **exactly the atlas's 17
+  faces** (one to one), so `SetFaceByName()` can never fail and a draw
+  can never silently keep the wrong face;
+* every game's live text is inside a `FaceScope` with the face the dump
+  asks for (F2: OCR A Extended; F3: 5Computers In Love / Consolas /
+  LCD Solid; F4: Book Antiqua; SL: Tw Cen MT Condensed / Terminal /
+  Tahoma / Trebuchet MS; World: Tahoma / Times New Roman / Verdana /
+  OCR A Std; FIS2 and Fury's Rage: Tahoma);
+* **FNAF1 draws no live text at all** — its visible words are the dump's
+  own bitmaps (the logo, the copyright, the version, the menu rows, the
+  night cards, the HUD's strip font). Its `Text` objects all sit above
+  the frame (y=-138..-492), which is why the earlier table listed faces
+  the port never draws with;
+* the atlas's faces that no game asks for yet (Arial, Arial Narrow,
+  Verdana, Trebuchet MS, Edwardian Script ITC, Lucida Sans Unicode,
+  Sitka Text) are there for the texts still to be drawn.
+
+The faces the dumps ask for that the atlas does not carry are the
+commercial/Microsoft ones (Trajan Pro 3, Castellar, Vladimir Script,
+Tekton Pro X, Quartz MS, MS Serif, Nirmala UI, Roboto, System,
+Wasco Sans) — they need the Windows originals on the build machine (see
+`fonts/FONT-MAPPING-WINDOWS.csv`). The one visible case is FNAF4's
+extras animatronic names (Wasco Sans), and those names are not drawn at
+all yet.
 
 ### v2.154: FNAF4's cutscene text — Book Antiqua, not LCD Solid
 
