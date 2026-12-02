@@ -51,6 +51,24 @@ that game's own dump).
 > deliberate deviation from the dump is labelled as such in the code and in
 > the changelog.
 
+## Status (v2.160)
+
+**Latest changes (v2.160, brief):**
+
+- **FNAF4's extras animatronic names are drawn now** (the last visible
+  text the port left out) — the dump's own names, with the animatronic
+  sprite per pick and the name right-aligned at (586,34).
+- **The atlas carries a "Wasco Sans" face** (18 faces): the mapped free
+  substitute, since the face is not a standard Windows font.
+- **The font bake prefers your Windows originals** — every face resolves
+  through a `pick` helper (the Windows original when the system has it,
+  the free substitute otherwise).
+- **FNAF4's live text is placed with the art** (it sat ~160 px too far
+  left). Details: CHANGELOG v2.160.
+
+
+---
+
 ## Status (v2.159)
 
 **Latest changes (v2.159, brief):**

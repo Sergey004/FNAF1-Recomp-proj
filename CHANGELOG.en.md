@@ -3,6 +3,31 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.160 — the FNAF4 extras' names, the Wasco Sans face, the F4 text placement
+
+- **FNAF4's extras animatronic names are drawn now** — they were the
+  last visible text the port left out. The dump's frame 10 puts the
+  "animatronic" Active at (443,28) with an animation per left/right pick
+  and the "String 2" Text object (font 5 = **Wasco Sans**) right-aligned
+  at x=586, y=34; the names are the dump's own strings ("Nightmare
+  Freddy", "Nightmare Bonnie", "Nightmare Chica", "Nightmare Foxy",
+  "Nightmare Fredbear", "Plushtrap", and the seventh one — "Nightmare" —
+  only after the night 7 is beaten).
+- **The atlas carries a "Wasco Sans" face now** (18 faces). The face is
+  not a standard Windows font, so the atlas bakes the mapped free
+  substitute (Noto Sans) under the CTF face name; the bake script
+  prefers `fonts/Windows/WASCOSANS.TTF` when the system has one.
+- **The font bake prefers your Windows originals everywhere.** Every face
+  in `tools/bake_font_atlas.sh` now resolves through a `pick` helper:
+  the Windows original from `fonts/Windows/` when it is there, the free
+  substitute from `fonts/Fonts/` otherwise — so the atlas bakes on any
+  machine and uses the real Windows faces wherever the system has them.
+- **FNAF4's live text is placed with the art.** The F4's native frame is
+  1024x768 and the port draws it uniformly scaled with the 4:3 pillarbox;
+  the text sat at the dump's native coordinates, i.e. ~160 px too far
+  left (the cutscene's talk box, the ending's typewriter and the new
+  extras' names).
+
 ## v2.159 — the missing save slots, the save keys and the prologue
 
 - **FNAF World's three file slots are three real saves now.** The dump's

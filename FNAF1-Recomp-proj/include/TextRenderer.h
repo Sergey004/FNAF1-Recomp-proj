@@ -114,6 +114,10 @@ namespace FontFace {
     static const char* const ComputersInLove    = "5Computers In Love";
     static const char* const OcrAExtended       = "OCR A Extended";
     static const char* const OcrAStd            = "OCR A Std";
+    // v2.160: FNAF4's extras animatronic names ask for Wasco Sans.  It is
+    // not a Windows font, so the atlas carries the mapped substitute (the
+    // free Noto Sans; fonts/FONT-MAPPING.csv) under the CTF face name.
+    static const char* const WascoSans          = "Wasco Sans";
 }
 
 // v2.138: switch the face for a block of draws and put the old one back

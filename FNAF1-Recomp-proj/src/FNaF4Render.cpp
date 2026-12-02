@@ -53,6 +53,15 @@ void FNaF4Render::DrawBars() {
     m_batch->DrawSolid(1280.0f - kOffsetX, 0.0f, kOffsetX, 720.0f, 0xFF000000u);
 }
 
+// v2.160: the F4's native frame is 1024x768 and the port draws it
+// uniformly scaled (kScale) with the 4:3 pillarbox (kOffsetX) — the LIVE
+// text has to follow the same transform.  The old draws sat at the dump's
+// native coordinates, i.e. ~160 px too far left on the screen.
+static void F4DrawText(TextRenderer* t, f32 x, f32 y, const char* s, u32 c) {
+    if (!t || !s) return;
+    t->DrawText((i32)(x * kScale + kOffsetX), (i32)(y * kScale), s, c);
+}
+
 void FNaF4Render::Init(PakLoader* pak, SpriteBatch* batch, TextRenderer* text) {
     m_pak = pak; m_batch = batch; m_text = text;
 }
@@ -528,6 +537,32 @@ void FNaF4Render::RenderExtras(const FNaF4Game& game) {
         DrawNat(kImg[i], kX[i], kY[i], (ex.row == i) ? 0xFFFF8080 : 0xFFFFFFFF);
     (void)kX; (void)kY;
 
+    // v2.160: the animatronic itself + its name (the dump's frame 10).
+    // The "animatronic" Active sits at (443,28) (the origin 631,727 minus
+    // the hotspot 188,699) and its animation follows the left/right pick;
+    // the "String 2" Text object (font 5 = Wasco Sans) is right-aligned at
+    // x=586, y=34 and only shows on the animatronics row (the groups
+    // 18/19 show/hide it).  The names are the dump's own strings (the
+    // groups 20-25, and 93/94 for the seventh, the beat7 one).
+    if (ex.row == 0 && ex.pick >= 0 && ex.pick < 7) {
+        static const char* const kNames[7] = {
+            "Nightmare Freddy", "Nightmare Bonnie", "Nightmare Chica",
+            "Nightmare Foxy", "Nightmare Fredbear", "Plushtrap", "Nightmare"
+        };
+        static const i32 kAnimImg[7] = { 923, 905, 918, 920, 921, 919, 166 };
+        // the seventh one is hidden until the night 7 is beaten (the dump
+        // shows "???" and hides the text)
+        const bool known = (ex.pick != 6) || game.IsBeat7();
+        DrawNat(known ? kAnimImg[ex.pick] : 142, 443.0f, 28.0f, 0xFFFFFFFF);
+        if (known && m_text) {
+            // v2.160: the atlas carries the Wasco Sans face (the mapped
+            // substitute - the face is not a Windows font).
+            FaceScope fs(m_text, FontFace::WascoSans);
+            const i32 w = m_text->MeasureText(kNames[ex.pick]);
+            F4DrawText(m_text, 586.0f - (f32)w, 34.0f, kNames[ex.pick], 0xFFFFFFFF);
+        }
+    }
+
     DrawBars();          // v2.104: the 4:3 pillarbox bars
 }
 
@@ -577,7 +612,7 @@ void FNaF4Render::RenderCutscene(const FNaF4Game& game) {
         FaceScope fs(m_text, FontFace::BookAntiqua);
         const char* line = Fnaf4CsLineText(cs.curLine);
         if (line)
-            m_text->DrawText(150, 110, line, Fnaf4CsLineColor(cs.curLine));
+            F4DrawText(m_text, 150.0f, 110.0f, line, Fnaf4CsLineColor(cs.curLine));
     }
     if (cs.done) Draw(976, 0.0f, 0.0f, 1024.0f, 768.0f, 0xFFFFFFFF);
 
@@ -622,7 +657,7 @@ void FNaF4Render::RenderEnding(const FNaF4Game& game) {
             for (const char* c = line; *c && i < n && i < 90; ++c, ++i)
                 buf[i] = *c;
             buf[i] = '\0';
-            m_text->DrawText(160, 120, buf, Fnaf4EndLineColor(row));
+            F4DrawText(m_text, 160.0f, 120.0f, buf, Fnaf4EndLineColor(row));
             // the arrow shows only when the line finished typing
             const int len = (int)strlen(line);
             if (n >= len) DrawNat(1084, 900.0f, 200.0f, 0xFFFFFFFF);

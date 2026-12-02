@@ -132,6 +132,9 @@ public:
     i32    GetOptionSelected() const { return m_optionSelected; }
     i32    GetLastNight()      const { return m_lastNight; }
     bool   IsBeat5()           const { return m_beat5; }
+    // v2.160: the extras' seventh animatronic ("Nightmare") is gated by
+    // beat7 (the dump's frame 10 groups 93/94)
+    bool   IsBeat7()           const { return m_beat7; }
 
     // ---- v2.64: the minigame / flow state (see FNaF4Game.cpp for the
     // dump digests). Plushtrap/BB share one engine: the 9-position hall

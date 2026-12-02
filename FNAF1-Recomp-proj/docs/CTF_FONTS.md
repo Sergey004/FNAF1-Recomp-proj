@@ -124,7 +124,7 @@ in the games and the user picks what to wire in.
 
 ## v2.138: the faces are actually used, in the right places
 
-The atlas carries **17 faces** now and the renderers pick them per
+The atlas carries **18 faces** now (Wasco Sans joined in v2.160) and the renderers pick them per
 screen, exactly as the dump's `Text` objects ask for. The picker is
 `TextRenderer::SetFaceByName()`; `fnaf::FaceScope` switches the face for
 a block of draws and puts the old one back (one renderer is shared by
@@ -138,6 +138,7 @@ every game).
 | FNAF3 | the extras animatronic names | Consolas | `extra / name` (font 5) |
 | FNAF3 | the minigame titles | 5Computers In Love / LCD Solid | `Mangle` (font 8) / `GFreddy` (font 10) |
 | FNAF4 | the talk box, the ending typewriter | **Book Antiqua** | `Cutscenes / talk box` (font 10 = LCD Solid in the bank — the game shows the serif, see below) |
+| FNAF4 | the extras' animatronic names | Wasco Sans | `extras / String 2` (font 5, at (586,34), right-aligned) |
 | SL | "CUSTOM NIGHT" | Tw Cen MT Condensed | `Custom menu / String 2` (font 6) |
 | SL | the custom-menu rows, the final encounter, the machine readouts | Terminal | `Custom menu / night title`, `Final Encounter / String` (font 4) |
 | SL | the title/extras/credits, the parts-service captions | Tahoma | `credits / String` (font 2) |
@@ -154,6 +155,7 @@ Two faces the games ask for are **not** in the atlas, with a substitute:
 |---|---|---|
 | Fixedsys | Terminal | SL's `custom level` object asks for Fixedsys; the atlas carries the Terminal raster face (the same 8 px machine grid) |
 | Systemo Linotypeull | Times New Roman | FNAF World's broken font name — the runtime cannot resolve it either, so the version string falls back to the title screen's other face |
+| Wasco Sans | Noto Sans | FNAF4's extras' animatronic names — not a standard Windows font, so the atlas carries the free substitute under the CTF face name (the bake prefers `fonts/Windows/WASCOSANS.TTF` when the system has one) |
 
 ### The atlas coverage check (v2.159)
 
@@ -162,7 +164,7 @@ so every piece of live text in the port is drawn from the baked atlas
 (`include/font_atlas.h` → `TextRenderer` → glyph quads). Checked game by
 game:
 
-* the `FontFace` enum in `TextRenderer.h` lists **exactly the atlas's 17
+* the `FontFace` enum in `TextRenderer.h` lists **exactly the atlas's 18
   faces** (one to one), so `SetFaceByName()` can never fail and a draw
   can never silently keep the wrong face;
 * every game's live text is inside a `FaceScope` with the face the dump
@@ -179,13 +181,20 @@ game:
   Verdana, Trebuchet MS, Edwardian Script ITC, Lucida Sans Unicode,
   Sitka Text) are there for the texts still to be drawn.
 
+The bake (`tools/bake_font_atlas.sh`) resolves every face through a
+`pick` helper: the **Windows original from `fonts/Windows/`** (the user's
+system) when it is there, the free substitute from `fonts/Fonts/`
+otherwise — so the atlas bakes on any machine and uses the real Windows
+faces wherever the system has them.
+
 The faces the dumps ask for that the atlas does not carry are the
 commercial/Microsoft ones (Trajan Pro 3, Castellar, Vladimir Script,
-Tekton Pro X, Quartz MS, MS Serif, Nirmala UI, Roboto, System,
-Wasco Sans) — they need the Windows originals on the build machine (see
-`fonts/FONT-MAPPING-WINDOWS.csv`). The one visible case is FNAF4's
-extras animatronic names (Wasco Sans), and those names are not drawn at
-all yet.
+Tekton Pro X, Quartz MS, MS Serif, Nirmala UI, Roboto, System) — they
+need the Windows originals on the build machine (see
+`fonts/FONT-MAPPING-WINDOWS.csv`). None of them is on a visible text
+anymore: the last one was FNAF4's extras animatronic names, and since
+v2.160 the atlas carries **Wasco Sans** (the mapped Noto Sans
+substitute) and the names are drawn.
 
 ### v2.154: FNAF4's cutscene text — Book Antiqua, not LCD Solid
 
@@ -212,10 +221,11 @@ The game itself shows a serif there (**Book Antiqua Regular**, the user
 checked the running game), so the port uses Book Antiqua and the
 difference is labeled as a deviation in `FNaF4Render.cpp`.
 
-Two FNAF4 texts are still open: the **extras** menu's animatronic names
-(`String 2`, "Nightmare Freddy" …, font 5 = **Wasco Sans**, at (586,34))
-are not drawn at all, and **Wasco Sans** is not in the atlas (it needs
-the Windows original on the build machine).
+The **extras** menu's animatronic names (`String 2`, "Nightmare
+Freddy" …, font 5 = **Wasco Sans**, at (586,34), right-aligned) are
+drawn since v2.160 — with the Wasco Sans face in the atlas (the mapped
+Noto Sans substitute; the bake prefers the Windows original when the
+system has one).
 
 Checked the other banks for the same trap: the only other visible text
 that asks for **LCD Solid** is FNAF3's `stage01` (the GFreddy/RWQ

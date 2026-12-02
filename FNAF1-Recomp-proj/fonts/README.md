@@ -62,3 +62,13 @@ the build machine - see `Windows/README.md` and
 `Windows/FONT-MAPPING-WINDOWS.csv`. Those are Microsoft/Monotype files:
 they are **not** committed (the repository NOTICE), only the mapping and
 the instructions are.
+
+The atlas bake (`../tools/bake_font_atlas.sh`) resolves every face
+through a `pick` helper: the **Windows original from `Windows/`** when
+the system has it, the **free substitute from `Fonts/`** otherwise
+(`FONT-MAPPING.csv` names the substitute for every face). So the atlas
+bakes on any machine and uses the real Windows faces wherever the
+system provides them. `Wasco Sans` (FNAF4's extras' animatronic names)
+is not a standard Windows font: the atlas carries the mapped Noto Sans
+under the CTF face name, and `Windows/WASCOSANS.TTF` is preferred when
+it is dropped in.
