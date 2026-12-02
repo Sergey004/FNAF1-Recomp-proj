@@ -3,6 +3,33 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.159 — the missing save slots, the save keys and the prologue
+
+- **FNAF World's three file slots are three real saves now.** The dump's
+  frame 3 opens a **per-slot INI section** when a slot is clicked, so each
+  slot carries its own world; the port had a single backing save (slots
+  2/3 read as empty). The save blob grew to three slots (the old one is
+  slot 0 and migrates), the file setup shows each slot's own summary
+  ("Freddy : Level N") and loads/wipes the picked slot.
+- **FNAF3 keeps the dump's own `beatgame` key.** The port derived the
+  6th-night unlock from the saved level; the dump stores it separately
+  (it is what unlocks the title row), so it is a real key now (the old
+  saves without it keep the derived value).
+- **The Sister Location prologue is a staged sequence now.** The dump's
+  frame 16 "Night 4" is a 16-stage script: the stage counter, the voice
+  of every stage and the rule that advances it (the voice finished, a
+  timer, an input). The stages and their rules are generated from the
+  dump into `include/SLCut.h` (`tools/offline/gen_slcut.py`) and the
+  port plays them (the voices are in the pak). The dump's winding
+  minigame (its last three stages) waits for an input in the port —
+  the minigame itself is not implemented.
+- **The "4 continue" flag is implemented** (the game over sets it on the
+  night 4, the prologue resumes at stage 11 — the dump's frame 16 group
+  97). Note: in the retail build the flag is **unreachable** — frame 16
+  is only entered from the Warning frame on the first launch, and the
+  night-4 death routes to the intro card (frame 17), so the counter is
+  set but never read. The port implements the dump's rule anyway.
+
 ## v2.158 — the saves and the resumes: what the original does
 
 - **Every resume path in the port was audited against the dumps** and

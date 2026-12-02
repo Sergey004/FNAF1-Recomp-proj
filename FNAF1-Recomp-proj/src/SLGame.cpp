@@ -10,6 +10,7 @@
 
 #include "SLGame.h"
 #include "SLHot.h"       // v2.157: the generated clickable-object table
+#include "SLCut.h"       // v2.158: the prologue's stages (the dump's frame 16)
 #include "SLRooms.h"     // v2.157: the room sizes (the cursor's transform)
 #include "SLWave.h"      // v2.157: the wave-2 room sizes
 #include "XdkCompat.h"   // Snprintf
@@ -142,6 +143,10 @@ void SLGame::ResetToTitle() {
     m_current = 1;
     m_intro = false;
     m_night2Checkpoint = false;
+    m_cutStage = 0;
+    m_cutT = 0.0f;
+    m_cutVoice[0] = 0;
+    m_intro4Continue = false;
     m_beat1 = false;
     m_beat3 = false;
     m_keycard = false;
@@ -467,6 +472,7 @@ void SLGame::Tick(f32 dt, const SLInputs& in) {
         case SCR_TVSHOW:    TickTvShow(dt);       break;
         case SCR_GIRLVOICE: TickGirlVoice(dt);    break;
         // v2.91 finale wave (the dump's frames 17/27/29-35)
+        case SCR_CUTN4:     TickCutN4(dt, in);     break;
         case SCR_INTRO4:    TickIntro4(dt, in);    break;
         case SCR_FINAL:     TickFinal(dt, in);     break;
         case SCR_CUSTMENU:  TickCustMenu(dt, in);  break;
@@ -1555,7 +1561,9 @@ void SLGame::ResumeFromDeath() {
     m_scriptEvent = resume;
     if (m_night == 4) {
         // the dump's frame 15 group 22: the night-4 death resumes at
-        // the intro card (frame 17) - not at the elevator
+        // the intro card (frame 17) - not at the elevator; the "4
+        // continue" counter makes the Night-4 frame resume at stage 11
+        m_intro4Continue = true;
         m_screen = SCR_INTRO4;
         m_cardT = 0.0f;
         SfxStop("snd_elevator ride loop");
@@ -1627,6 +1635,83 @@ void SLGame::WipeSave() {
 // ------------------------------------------------------------
 // INTRO4 (frame 17 "intro"): the night-4 card -> P&S (17 -> 11).
 // ------------------------------------------------------------
+// ------------------------------------------------------------
+// the prologue (the dump's frame 16 "Night 4"): the stage counter,
+// the voice of every stage and the rule that advances it.  The table
+// comes from the dump (include/SLCut.h, tools/offline/gen_slcut.py).
+// ------------------------------------------------------------
+
+// the stage's entry (the dump's groups): the voice + the advance rule
+static const SLCutStage* CutStageOf(i32 stage) {
+    for (int i = 0; i < SLCutStageCount; ++i) {
+        if (SLCutStages[i].stage == stage) return &SLCutStages[i];
+    }
+    return 0;
+}
+
+// the dump spends its last three stages in the winding minigame (the
+// climbers, 10 s + 30 s + 150 s of timers); the port has no winding, so
+// those stages wait for an input instead (labeled).
+static bool CutStageIsMinigame(i32 stage) {
+    return stage >= 13 && stage <= 15;
+}
+
+void SLGame::TickCutN4(f32 dt, const SLInputs& in) {
+    if (m_cardT == 0.0f) {
+        // the dump's frame 16 group 97: the "4 continue" counter (set by
+        // the game over on the night 4) resumes the sequence at stage 11
+        m_cutStage = m_intro4Continue ? SLCutResumeStage : 0;
+        m_intro4Continue = false;
+        m_cutT = 0.0f;
+        m_cutVoice[0] = 0;
+        const SLCutStage* st = CutStageOf(m_cutStage);
+        if (st && st->voice[0]) {
+            Snprintf(m_cutVoice, sizeof(m_cutVoice), "%s", st->voice);
+            Sfx(m_cutVoice, false, 3, 100);
+        }
+    }
+    m_cardT += dt;
+    m_cutT += dt;
+
+    const SLCutStage* st = CutStageOf(m_cutStage);
+    bool advance = false;
+    if (st) {
+        if (CutStageIsMinigame(m_cutStage)) {
+            // the winding minigame: an input instead of the dump's timers
+            advance = in.aPressed || in.bPressed;
+        } else if (st->kind == SLCUT_TIMER) {
+            advance = (m_cutT * 1000.0f) >= (f32)st->timerMs;
+        } else if (st->kind == SLCUT_VOICE) {
+            // the dump's System -6 ("the sound finished")
+            if (m_cutT >= 0.2f &&
+                (!audio.playing || !m_cutVoice[0] || !audio.playing(m_cutVoice)))
+                advance = true;
+        } else if (st->kind == SLCUT_INPUT) {
+            advance = in.aPressed || in.bPressed;
+        }
+    } else {
+        // no rule (the scoop stage): the dump waits for the scoop
+        // animation to end; the port's art has no animation clock, so an
+        // input continues (labeled)
+        advance = in.aPressed || in.bPressed;
+    }
+    if (advance) {
+        ++m_cutStage;
+        m_cutT = 0.0f;
+        m_cutVoice[0] = 0;
+        const SLCutStage* ns = CutStageOf(m_cutStage);
+        if (ns && ns->voice[0]) {
+            Snprintf(m_cutVoice, sizeof(m_cutVoice), "%s", ns->voice);
+            Sfx(m_cutVoice, false, 3, 100);
+        }
+    }
+    // the end (the dump's stage 16): the fade out -> Baby's Room
+    if (m_cutStage >= 16) {
+        m_cardT = 0.0f;
+        m_screen = SCR_BABY;
+    }
+}
+
 void SLGame::TickIntro4(f32 dt, const SLInputs& in) {
     // v2.158: the dump's frame 17 writes the INI "intro" := 1 (the
     // first-launch monologue was seen) - the port wrote it only on a

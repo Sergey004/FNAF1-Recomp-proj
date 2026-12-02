@@ -63,20 +63,19 @@ bool FNaFWorldModule::Load(AppServices& services) {
 
     // v2.80 convention: the legacy-container migration first, then the load
     Progress::MigrateLegacySave("fnafworld");
-    {
-        Progress::GameProgressFW pw;
-        if (Progress::LoadFW(pw)) m_game.ApplyProgress(pw);
-    }
+    // v2.158: the three slots are three saves (the dump's frame 3 opens a
+    // per-slot INI section) - the file setup picks the slot and loads it,
+    // so the boot loads none of them.
     m_game.ResetToTitle();
     return true;
 }
 
 void FNaFWorldModule::Unload() {
-    // flush the save if the game left it dirty
+    // flush the save if the game left it dirty (into the picked slot)
     if (m_game.ConsumeSaveDirty()) {
         Progress::GameProgressFW pw;
         m_game.FillProgress(pw);
-        Progress::SaveFW(pw);
+        Progress::SaveFW(pw, m_game.GetFsSlot());
     }
 }
 
@@ -106,8 +105,9 @@ void FNaFWorldModule::Tick(f32 dt) {
     if (m_game.ConsumeSaveDirty()) {
         Progress::GameProgressFW pw;
         m_game.FillProgress(pw);
-        if (Progress::SaveFW(pw))
-            printf("FNAFWORLD SAVE: zone=%d tokens=%d\n", pw.zoneLevel, pw.fazTokens);
+        if (Progress::SaveFW(pw, m_game.GetFsSlot()))
+            printf("FNAFWORLD SAVE: slot=%d zone=%d tokens=%d\n",
+                   m_game.GetFsSlot(), pw.zoneLevel, pw.fazTokens);
     }
 
     if (m_game.ExitRequested()) m_wantsExit = true;

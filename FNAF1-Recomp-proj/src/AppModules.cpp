@@ -635,6 +635,11 @@ static void SLSfxPlay(const char* name, bool loop, i32 channel, i32 volume) {
 static void SLSfxStop(const char* name) {
     if (s_slAudio && name) s_slAudio->Stop(name);
 }
+// v2.158: "is the voice still playing?" (the dump's System -6 condition:
+// the stage advances when the sound finished)
+static bool SLSfxPlaying(const char* name) {
+    return s_slAudio && name ? s_slAudio->IsPlaying(name) : false;
+}
 static void SLSfxPan(i32 channel, i32 pan) {
     // v2.91: the Ballora side cue through the real per-channel pan
     // (Clickteam -100..100 -> AudioSystem -1..1 output matrix).
@@ -680,6 +685,9 @@ bool SLModule::Load(AppServices& services) {
     m_game.audio.stop           = SLSfxStop;
     m_game.audio.channelVolume  = 0;
     m_game.audio.pan            = SLSfxPan;
+    // v2.158: the prologue's stage machine waits for the voice to end
+    // (the dump's System -6 condition)
+    m_game.audio.playing        = SLSfxPlaying;
     m_game.preloadFrame         = &SLPreloadFrame;   // v2.78: streaming rooms
     // v2.65: the fnaf_sl save ("sl") through the universal backend
     // v2.80: the legacy-container migration first (per-module containers)

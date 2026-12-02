@@ -449,10 +449,11 @@ void FNaFWorldRender::RenderFileSetup(const FNaFWorldGame& game) {
         DrawCentre(4234, 400.0f, 130.0f + game.GetFsSlot() * 80.0f, 0xFFFFFFFF);
         for (int i = 0; i < 3; ++i) {
             DrawCentre(kSlotImg[i], 400.0f, 130.0f + i * 80.0f, 0xFFFFFFFF);
-            // the exe's summary shape: "Name: X : Level: N" — beside the stack
+            // the exe's summary shape: "Name: X : Level: N" — beside the
+            // stack, per slot (v2.158: each slot is its own save)
             char line[96];
-            if (i == 0 && game.GetFsSaveLive())
-                Snprintf(line, sizeof(line), "Freddy : Level %d", game.GetFsLevel());
+            if (game.GetFsSlotUsed(i))
+                Snprintf(line, sizeof(line), "Freddy : Level %d", game.GetFsSlotLevel(i));
             else
                 Snprintf(line, sizeof(line), "New Game");
             if (m_text) m_text->DrawText(880, (i32)((130.0f + i * 80.0f) * kSy) - 8, line, 0xFFE8E8E8);

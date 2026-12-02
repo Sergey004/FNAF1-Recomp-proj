@@ -94,6 +94,20 @@ Not modelled: the `4 continue` flag makes the original's night-4
 cutscene (frame 16) resume at **stage 11** instead of playing from the
 start — the port's cutscene screen has no stages.
 
+**v2.159: the prologue has stages now** (the dump's frame 16 is a
+16-stage script: the stage counter, the voice of every stage and the
+rule that advances it — the voice finished, a timer or an input). The
+table comes from the dump (`include/SLCut.h`,
+`tools/offline/gen_slcut.py`) and the port plays it, the "4 continue"
+included.
+
+**But the flag is unreachable in the retail build.** Frame 16 is only
+entered from the Warning frame (frame 0) when the INI `intro` is 0 — the
+first launch. The night-4 death routes to the intro card (frame 17),
+not to frame 16, so the counter the game over sets is never read. The
+port implements the dump's rule anyway (the game over sets the flag, the
+prologue resumes at stage 11), but the normal flow never reaches it.
+
 ---
 
 ## 2) FNAF1 — the INI `freddy`
@@ -137,9 +151,10 @@ port restores the scene and the flags — the same.
 
 The file setup (frame 3) opens a **per-slot** INI section when a slot is
 clicked (groups 6/7/8) and the "new game" path writes `newgame` := 1
-(group 18) before the character select. The port keeps a single backing
-save in slot 1 and reads slots 2/3 as empty (a labeled deviation — see
-the port's own comment in `FNaFWorldGame.cpp`).
+(group 18) before the character select. **v2.159: the port's three slots
+are three real saves now** (the blob grew from one save to three; the old
+one is slot 0 and migrates), the file setup shows each slot's own
+summary and loads/wipes the picked slot.
 
 ---
 

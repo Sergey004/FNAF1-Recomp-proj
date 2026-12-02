@@ -128,6 +128,10 @@ public:
     struct GameProgressF3 {
         i32 level;    // 1..7 (the next night to play)
         i32 cine;     // the pending cutscene counter (0 = none yet)
+        // v2.158: the dump's INI "beatgame" — the night-5 completion that
+        // unlocks the 6th night row (the port used to derive it from the
+        // level; the dump keeps it as its own key)
+        bool beatgame;     // night 5 beaten (the 6th night row)
         bool beat6;       // night 6 beaten (jumpscares row + star 2)
         bool goodend;     // the Marion trigger fired (minigames row + star 3)
         bool fourthStar;  // night 6 beaten with no cheats on (star 4)
@@ -202,9 +206,14 @@ public:
         i32  dialogueSeen;// last dialogue id shown (for repeat guards)
     };
     static void ResetFW(GameProgressFW& p);
-    static bool LoadFW(GameProgressFW& p);
-    static bool SaveFW(const GameProgressFW& p);
-    static void WipeFW();
+    // v2.158: the file setup's THREE slots (the dump's frame 3 opens a
+    // per-slot INI section when a slot is clicked, so each slot is its
+    // own save).  slot 0 is the old single save (the v1/v2/v3 blobs
+    // migrate into it).
+    static bool LoadFW(GameProgressFW& p, int slot = 0);
+    static bool SaveFW(const GameProgressFW& p, int slot = 0);
+    static bool FWSlotUsed(int slot);
+    static void WipeFW(int slot = 0);
 
     // v2.108 — Fury's Rage (the dump's title-screen counters: the three coin
     // counts c1/c2/c3, the "hard mode?" flag, the selected character and

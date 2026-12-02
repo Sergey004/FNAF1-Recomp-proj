@@ -51,6 +51,23 @@ that game's own dump).
 > deliberate deviation from the dump is labelled as such in the code and in
 > the changelog.
 
+## Status (v2.159)
+
+**Latest changes (v2.159, brief):**
+
+- **FNAF World's three file slots are three real saves** (the dump opens
+  a per-slot INI section when a slot is clicked); the old single save
+  migrates into slot 0, and the file setup shows each slot's summary.
+- **FNAF3 keeps the dump's own `beatgame` key** (the 6th-night unlock)
+  instead of deriving it from the saved level.
+- **The Sister Location prologue is a staged sequence** (the dump's frame
+  16: the stage counter, every stage's voice and the rule that advances
+  it — the table is generated from the dump) and the "4 continue" flag
+  is implemented. Details: CHANGELOG v2.159.
+
+
+---
+
 ## Status (v2.158)
 
 **Latest changes (v2.158, brief):**

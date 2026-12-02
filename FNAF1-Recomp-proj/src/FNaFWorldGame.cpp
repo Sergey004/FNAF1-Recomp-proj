@@ -215,6 +215,8 @@ void FNaFWorldGame::ResetToTitle() {
     m_questFlagsSeen = 0;
 
     m_fsStage = 0; m_fsSlot = 0; m_fsRow = 0; m_fsPick = 0; m_fsSaveLive = false;
+    // v2.158: the three slots are three saves (the dump's frame 3)
+    for (int i = 0; i < 3; ++i) { m_fsSlotUsed[i] = false; m_fsSlotLevel[i] = 0; }
 
     m_party[0] = 0; m_party[1] = 12; m_party[2] = 13; m_party[3] = 14;
     m_chipsOwned = 0; m_chipsEq = 0xFFFFFFFFu; m_bytesOwned = 0;
@@ -223,25 +225,28 @@ void FNaFWorldGame::ResetToTitle() {
 
 // ------------------------------------------------------------
 // exe frame 3 "file setup" — the slot/new-game flow, three stages:
-//   0: three file slots (summary "Name: X : Level: N" per slot; the exe
-//      reads per-slot INI sections fnafw1/2/3 — the port's single backing
-//      save lives in slot 1, slots 2/3 read as empty; labeled deviation)
+//   0: three file slots (the summary "Name: X : Level: N" per slot)
 //   1: "new game" / "continue" (continue only with a live save)
 //   2: the YES/NO confirm
 // YES -> the overworld. (The exe's mode/difficulty picks at the later
 // stages stay defaults — Adventure/Normal — until the Progress keys land;
 // labeled.)
+//
+// v2.158: the three slots are REAL saves now.  The dump's frame 3 opens
+// a per-slot INI section when a slot is clicked (groups 6/7/8: the INI
+// "fnafw" + the slot's section), so each slot carries its own world;
+// the port's blob grew from one save to three (the old one is slot 0).
 // ------------------------------------------------------------
 void FNaFWorldGame::TickFileSetup(f32 dt, const FNaFWorldInputs& in) {
     if (m_cardT == 0.0f) {
         m_fsStage = 0; m_fsSlot = 0; m_fsRow = 0;
-        m_fsSaveLive = (m_lastZone != 0);   // a save wrote lastFrame != 0
+        RefreshSlotInfo();
     }
     m_cardT += dt;
 
     if (m_fsStage == 0) {
-        if (in.upPressed)   { m_fsSlot = (m_fsSlot + 2) % 3; Sfx("CARTOON_POP_DOUB_40013706", false, 3, 60); }
-        if (in.downPressed) { m_fsSlot = (m_fsSlot + 1) % 3; Sfx("CARTOON_POP_DOUB_40013706", false, 3, 60); }
+        if (in.upPressed)   { m_fsSlot = (m_fsSlot + 2) % 3; Sfx("CARTOON_POP_DOUB_40013706", false, 3, 60); RefreshSlotInfo(); }
+        if (in.downPressed) { m_fsSlot = (m_fsSlot + 1) % 3; Sfx("CARTOON_POP_DOUB_40013706", false, 3, 60); RefreshSlotInfo(); }
         if (in.bPressed)    { RequestScreen(SCR_TITLE); return; }
         if (in.aPressed) {
             m_fsRow = 0;                    // new game preselected (the exe's order)
@@ -276,14 +281,17 @@ void FNaFWorldGame::TickFileSetup(f32 dt, const FNaFWorldInputs& in) {
     if (in.bPressed)    { m_fsStage = 1; return; }
     if (in.aPressed) {
         if (m_fsRow == 0) {                 // YES -> commit
-            if (m_fsPick == 1) {            // continue: keep the save
+            if (m_fsPick == 1) {            // continue: load THIS slot
+                Progress::GameProgressFW pw;
+                if (Progress::LoadFW(pw, m_fsSlot)) ApplyProgress(pw);
                 m_worldInit = false;        // re-place at the save position
-            } else {                        // new game: fresh state
-                Progress::WipeFW();
+            } else {                        // new game: wipe THIS slot
+                Progress::WipeFW(m_fsSlot);
                 m_zoneLevel = 1; m_fazTokens = 0;
                 m_lastX = 0.0f; m_lastY = 0.0f; m_lastZone = 0;
                 m_freddyX = 0.0f; m_freddyY = 0.0f;
                 m_freddyDir = 0; m_walkT = 0.0f;
+                m_worldInit = true;
             }
             m_saveDirty = true;
             Sfx("Cartoon_Pop_01", false, 3, 100);
@@ -292,6 +300,18 @@ void FNaFWorldGame::TickFileSetup(f32 dt, const FNaFWorldInputs& in) {
             m_fsStage = 0;
         }
     }
+}
+
+// v2.158: the slot summaries (the dump's frame 3 shows "Name: X : Level: N"
+// per slot, built from that slot's own INI section)
+void FNaFWorldGame::RefreshSlotInfo() {
+    for (int i = 0; i < 3; ++i) {
+        Progress::GameProgressFW pw;
+        const bool used = Progress::LoadFW(pw, i);
+        m_fsSlotUsed[i] = used;
+        m_fsSlotLevel[i] = used ? pw.zoneLevel : 0;
+    }
+    m_fsSaveLive = m_fsSlotUsed[m_fsSlot];
 }
 
 // ------------------------------------------------------------
@@ -497,9 +517,12 @@ void FNaFWorldGame::TickTitle(f32 dt, const FNaFWorldInputs& in) {
         m_xHoldT += dt;
         if (m_xHoldT >= 5.0f) {
             m_xHoldT = 0.0f;
-            Progress::WipeFW();
+            // v2.158: the three slots are three saves - the convenience
+            // wipe takes all of them
+            for (int i = 0; i < 3; ++i) Progress::WipeFW(i);
             m_zoneLevel = 1; m_fazTokens = 0;
             m_lastX = 0.0f; m_lastY = 0.0f; m_lastZone = 0;
+            RefreshSlotInfo();
             printf("FNAFWORLD SAVE WIPED (X hold)\n");
         }
     } else {
@@ -965,7 +988,7 @@ void FNaFWorldGame::FillProgress(Progress::GameProgressFW& p) const {
 }
 
 void FNaFWorldGame::WipeSave() {
-    Progress::WipeFW();
+    Progress::WipeFW(m_fsSlot);
     m_zoneLevel = 1;  m_fazTokens = 0;
     m_lastX = 0.0f;   m_lastY = 0.0f;  m_lastZone = 0;
     m_questFlagsSeen = 0;

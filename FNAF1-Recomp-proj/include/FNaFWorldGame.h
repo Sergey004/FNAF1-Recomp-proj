@@ -200,6 +200,10 @@ public:
     i32  GetFsRow()      const { return m_fsRow; }    // stage 1/2 row
     bool GetFsSaveLive() const { return m_fsSaveLive; }
     i32  GetFsLevel()    const { return m_zoneLevel; }
+    // v2.158: the per-slot summaries (the dump's frame 3 builds them from
+    // each slot's own INI section)
+    bool GetFsSlotUsed(i32 i)  const { return (i >= 0 && i < 3) ? m_fsSlotUsed[i] : false; }
+    i32  GetFsSlotLevel(i32 i) const { return (i >= 0 && i < 3) ? m_fsSlotLevel[i] : 0; }
 
     // ---- v2.91: the world menus (exe frames 4/7/12) ----
     // The exe models chips/bytes as INI arrays; the port keeps the same
@@ -229,6 +233,8 @@ private:
     void TickDisclaimer(f32 dt, const FNaFWorldInputs& in);
     void TickTitle(f32 dt, const FNaFWorldInputs& in);
     void TickFileSetup(f32 dt, const FNaFWorldInputs& in);  // exe frame 3
+    // v2.158: the per-slot summaries (each slot is its own save)
+    void RefreshSlotInfo();
     void TickWorld(f32 dt, const FNaFWorldInputs& in);
     void TickMenu(f32 dt, const FNaFWorldInputs& in);       // exe frames 4/7/12
     void TickBattle(f32 dt, const FNaFWorldInputs& in);  // step-3 placeholder
@@ -298,7 +304,11 @@ private:
     i32    m_fsSlot;                // the picked slot 0..2
     i32    m_fsRow;                 // the row highlight on stages 1/2
     i32    m_fsPick;                // the stage-1 pick: 0 new game, 1 continue
-    bool   m_fsSaveLive;            // the slot holds a game (the port's save)
+    bool   m_fsSaveLive;            // the picked slot holds a game
+    // v2.158: the three slots are three saves (the dump's frame 3 opens a
+    // per-slot INI section) - the summaries per slot
+    bool   m_fsSlotUsed[3];
+    i32    m_fsSlotLevel[3];
 
     // v2.91 world menus (exe frames 4/7/12) + the inventory
     i32    m_party[4];              // the active four (character anim ids)

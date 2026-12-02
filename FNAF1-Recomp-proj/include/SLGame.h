@@ -61,9 +61,12 @@ struct SLAudioHooks {
     void (*play)(const char* sample, bool loop, i32 channel, i32 volume);
     void (*stop)(const char* sample);
     void (*channelVolume)(i32 channel, i32 volume);
+    // v2.158: "is the voice still playing?" - the prologue's stage machine
+    // advances when the dump's "the sound finished" (System -6) fires
+    bool (*playing)(const char* sample);
     // the music fades by channel volume; pan is the Ballora side cue
     void (*pan)(i32 channel, i32 panValue);                      // -100..100
-    SLAudioHooks() : play(0), stop(0), channelVolume(0), pan(0) {}
+    SLAudioHooks() : play(0), stop(0), channelVolume(0), playing(0), pan(0) {}
 };
 
 class SLGame {
@@ -200,6 +203,9 @@ public:
     bool GetFinalCue()  const { return m_finalCue; }
     i32  GetGirlLine()  const { return m_girlLine; }
 
+    // v2.158: the prologue's stage (the dump's frame 16 "stage" counter)
+    i32  GetCutStage() const { return m_cutStage; }
+
 private:
     void Sfx(const char* s, bool loop, i32 ch, i32 vol);
     void SfxStop(const char* s);
@@ -237,6 +243,7 @@ private:
     void TickLoad(f32 dt);
     // v2.91 finale wave (frames 17/27/29-35)
     void TickIntro4(f32 dt, const SLInputs& in);   // the night-4 card -> P&S
+    void TickCutN4(f32 dt, const SLInputs& in);    // the prologue (frame 16)
     void TickFinal(f32 dt, const SLInputs& in);    // the Final Encounter
     void TickCustMenu(f32 dt, const SLInputs& in); // the ten AI levels
     void TickCustWait(f32 dt);                     // the 2 s loader
@@ -343,6 +350,14 @@ private:
     f32    m_tvT;
     f32    m_girlT;
     i32    m_girlLine;       // v2.91: frame 25 — the line index 1..6
+
+    // v2.158: the prologue (the dump's frame 16 "Night 4") — the stage
+    // counter, the stage clock and the voice of the current stage.  The
+    // stages and their rules come from the dump (include/SLCut.h).
+    i32    m_cutStage;
+    f32    m_cutT;           // the current stage's clock (s)
+    char   m_cutVoice[48];   // the voice of the current stage
+    bool   m_intro4Continue; // the dump's "4 continue" (resume at stage 11)
 
     // v2.91 finale wave: the Final Encounter (frame 27) — Ennard's night;
     // the hour counter (60 s/hour, the dump's hour model) + the approach

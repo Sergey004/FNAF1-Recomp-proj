@@ -1296,10 +1296,10 @@ void FNaF3Game::ApplyProgressF3(const Progress::GameProgressF3& p) {
     m_cine = p.cine;
     m_term = p.term;   // v2.74: the INI "term" flag (see the note in
                        // ResetToTitle: nothing ever writes it)
-    // beatgame is the nightmare unlock: the dump stores no separate flag —
-    // level 6+ implies night 5 was beaten (the title's nightmare row no-ops
-    // while !m_beat5; FNAF3's title rows are always drawn)
-    m_beat5 = (p.level > 5);
+    // v2.158: the dump's own INI "beatgame" — the night-5 completion that
+    // unlocks the 6th-night row (the port used to derive it from the
+    // level; the Progress load keeps that for the old saves).
+    m_beat5 = p.beatgame;
     m_beat6 = p.beat6;
     m_goodend = p.goodend;
     m_fourthStar = p.fourthStar;
@@ -1317,6 +1317,7 @@ void FNaF3Game::FillProgressF3(Progress::GameProgressF3& p) const {
     // the counter first, so the save stored 5 and the 6th night (and its
     // title row) died on the next boot.
     p.level = m_beat5 ? 6 : m_night;
+    p.beatgame = m_beat5;     // v2.158: the dump's own key
     p.cine = m_cine;
     p.term = 0;   // v2.74: the dump never writes the "term" flag (dead groups)
     p.beat6 = m_beat6;

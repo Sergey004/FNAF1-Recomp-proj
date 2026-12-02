@@ -693,6 +693,7 @@ bool Progress::LoadF2(GameProgressF2& p) {
     char buf[128];
     bool inSection = false;
     bool any = false;
+    bool sawBeatgame = false;   // v2.158: the dump's own "beatgame" key
     char key[64];
     int val = 0;
     while (fgets(buf, sizeof(buf), f)) {
@@ -765,6 +766,7 @@ void Progress::WipeF2() {
 void Progress::ResetF3(GameProgressF3& p) {
     p.level = 1;
     p.cine = 0;
+    p.beatgame = false;
     p.beat6 = false;
     p.goodend = false;
     p.fourthStar = false;
@@ -785,6 +787,7 @@ bool Progress::LoadF3(GameProgressF3& p) {
     char buf[128];
     bool inSection = false;
     bool any = false;
+    bool sawBeatgame = false;   // v2.158: the dump's own "beatgame" key
     char key[64];
     int val = 0;
     while (fgets(buf, sizeof(buf), f)) {
@@ -804,6 +807,7 @@ bool Progress::LoadF3(GameProgressF3& p) {
             any = true;
             if      (strcmp(key, "level") == 0)      p.level = val;
             else if (strcmp(key, "cine") == 0)       p.cine = val;
+            else if (strcmp(key, "beatgame") == 0)  { p.beatgame = val != 0; sawBeatgame = true; }
             else if (strcmp(key, "beat6") == 0)      p.beat6 = val != 0;
             else if (strcmp(key, "goodend") == 0)    p.goodend = val != 0;
             else if (strcmp(key, "4thstar") == 0)    p.fourthStar = val != 0;
@@ -824,6 +828,10 @@ bool Progress::LoadF3(GameProgressF3& p) {
     StorageClose();
     if (p.level < 1 || p.level > 7) p.level = 1;
     if (!any) return false;
+    // v2.158: the port's old saves (before the key existed) derived the
+    // 6th-night unlock from the level - keep that for them, the dump's own
+    // saves carry the key.
+    if (!sawBeatgame && p.level > 5) p.beatgame = true;
     return true;
 }
 
@@ -832,10 +840,11 @@ bool Progress::SaveF3(const GameProgressF3& pIn) {
     if (out.level < 1) out.level = 1;
     char iniBuf[512];
     int len = fnaf::Snprintf(iniBuf, sizeof(iniBuf),
-        "[freddy3]\nlevel=%d\ncine=%d\nbeat6=%d\ngoodend=%d\n4thstar=%d\n"
+        "[freddy3]\nlevel=%d\ncine=%d\nbeatgame=%d\nbeat6=%d\ngoodend=%d\n4thstar=%d\n"
         "bb=%d\ncake=%d\nk1=%d\nk2=%d\nk3=%d\nk4=%d\n"
         "fast=%d\nvents=%d\nhyper=%d\nnocams=%d\n",
         out.level, out.cine,
+        out.beatgame ? 1 : 0,
         out.beat6 ? 1 : 0, out.goodend ? 1 : 0, out.fourthStar ? 1 : 0,
         out.bb ? 1 : 0, out.cake ? 1 : 0,
         out.k1 ? 1 : 0, out.k2 ? 1 : 0, out.k3 ? 1 : 0, out.k4 ? 1 : 0,
@@ -870,6 +879,7 @@ bool Progress::LoadF4(GameProgressF4& p) {
     char buf[128];
     bool inSection = false;
     bool any = false;
+    bool sawBeatgame = false;   // v2.158: the dump's own "beatgame" key
     char key[64];
     int val = 0;
     while (fgets(buf, sizeof(buf), f)) {
@@ -960,6 +970,7 @@ bool Progress::LoadSL(GameProgressSL& p) {
     char buf[128];
     bool inSection = false;
     bool any = false;
+    bool sawBeatgame = false;   // v2.158: the dump's own "beatgame" key
     char key[64];
     int val = 0;
     while (fgets(buf, sizeof(buf), f)) {
@@ -1027,11 +1038,12 @@ void Progress::WipeSL() {
 // fnfw_save (see kSaveContainers) + the local fallback via StorageOpen.
 // ------------------------------------------------------------
 static const u32 FW_PROGRESS_MAGIC   = 0x444C5746u;   // 'FWLD'
-static const u32 FW_PROGRESS_VERSION = 3;             // v3: + RPG quest flags
+static const u32 FW_PROGRESS_VERSION = 4;             // v4: three file slots
 
-struct FWSaveBlob {                 // on-disk layout (POD, no padding surprises:
-    u32 magic;                      // all members u32/i32)
-    u32 version;
+// v2.158: the file setup (the dump's frame 3) opens a PER-SLOT INI
+// section when a slot is clicked ("fnafw" + the slot's section) — each
+// slot is its own save.  The blob grew from one save to three.
+struct FWSlotData {
     i32 zoneLevel;
     i32 fazTokens;
     i32 lastX, lastY;
@@ -1044,12 +1056,45 @@ struct FWSaveBlob {                 // on-disk layout (POD, no padding surprises
     // v3: RPG quest flags — dialogue state, NPCs met
     u32 questFlags;
     i32 dialogueSeen;
+    u32 used;                       // 1 = the slot holds a save
+};
+
+// the v3 layout (one save) — kept for the migration
+struct FWSaveBlobV3 {
+    u32 magic;
+    u32 version;
+    i32 zoneLevel;
+    i32 fazTokens;
+    i32 lastX, lastY;
+    i32 lastFrame;
+    i32 party[4];
+    u32 chipsOwned;
+    u32 chipsEq;
+    u32 bytesOwned;
+    u32 questFlags;
+    i32 dialogueSeen;
+    u32 checksum;
+};
+
+struct FWSaveBlob {                 // v4 on-disk layout (POD, no padding
+    u32 magic;                      // surprises: all members u32/i32)
+    u32 version;
+    FWSlotData slots[3];
     u32 checksum;                   // xor of everything above ^ 0x5A5A5A5A
 };
 
 static u32 ComputeFWChecksum(const FWSaveBlob& b) {
     const u32* w = reinterpret_cast<const u32*>(&b);
     const size_t count = offsetof(FWSaveBlob, checksum) / sizeof(u32);
+    u32 sum = 0;
+    for (size_t i = 0; i < count; ++i) sum ^= w[i];
+    return sum ^ 0x5A5A5A5Au;
+}
+
+// the old v3 checksum (one save, the checksum last)
+static u32 ComputeFWChecksumV3(const FWSaveBlobV3& b) {
+    const u32* w = reinterpret_cast<const u32*>(&b);
+    const size_t count = offsetof(FWSaveBlobV3, checksum) / sizeof(u32);
     u32 sum = 0;
     for (size_t i = 0; i < count; ++i) sum ^= w[i];
     return sum ^ 0x5A5A5A5Au;
@@ -1070,72 +1115,157 @@ void Progress::ResetFW(GameProgressFW& p) {
     p.dialogueSeen = -1;          // no dialogue seen yet
 }
 
-bool Progress::LoadFW(GameProgressFW& p) {
-    ResetFW(p);
-    FWSaveBlob b;
-    memset(&b, 0, sizeof(b));
-    FILE* f = StorageOpen("fnafworld", "rb", false);
-    if (!f) return false;
-    size_t rd = fread(&b, 1, sizeof(b), f);
-    fclose(f);
-    StorageClose();
-    // v2.91: two on-disk shapes. v1 = 8 words (magic..lastFrame + checksum,
-    // the checksum landed where party[0] now sits); v2 = the full layout.
-    const size_t kV1Bytes = 32;
-    if (rd != kV1Bytes && rd != sizeof(b)) return false;     // fresh / junk
-    if (b.magic != FW_PROGRESS_MAGIC) return false;
-    u32 stored, sum = 0;
-    const u32* w = reinterpret_cast<const u32*>(&b);
-    if (rd == kV1Bytes) {
-        if (b.version != 1) return false;
-        for (size_t i = 0; i < 7; ++i) sum ^= w[i];
-        stored = w[7];
-    } else {
-        if (b.version != FW_PROGRESS_VERSION) return false;
-        for (size_t i = 0; i < offsetof(FWSaveBlob, checksum) / sizeof(u32); ++i) sum ^= w[i];
-        stored = b.checksum;
+static void FWSlotToProgress(const FWSlotData& s, Progress::GameProgressFW& p) {
+    p.zoneLevel = (s.zoneLevel < 1 || s.zoneLevel > 3) ? 1 : s.zoneLevel;
+    p.fazTokens = s.fazTokens;
+    p.lastX     = s.lastX;
+    p.lastY     = s.lastY;
+    p.lastFrame = s.lastFrame;
+    for (int i = 0; i < 4; ++i) {
+        if (s.party[i] >= 0 && s.party[i] < 256) p.party[i] = s.party[i];
     }
-    if (stored != (sum ^ 0x5A5A5A5Au)) return false;         // corrupt
-    if (b.zoneLevel < 1 || b.zoneLevel > 3) b.zoneLevel = 1; // Save.c cap 3
-    p.zoneLevel = b.zoneLevel;
-    p.fazTokens = b.fazTokens;
-    p.lastX     = b.lastX;
-    p.lastY     = b.lastY;
-    p.lastFrame = b.lastFrame;
-    if (rd != kV1Bytes) {
-        for (int i = 0; i < 4; ++i) {
-            if (b.party[i] >= 0 && b.party[i] < 256) p.party[i] = b.party[i];
-        }
-        p.chipsOwned = b.chipsOwned;
-        p.chipsEq    = b.chipsEq;
-        p.bytesOwned = b.bytesOwned;
-        if (b.version >= 3) {
-            p.questFlags  = b.questFlags;
-            p.dialogueSeen = b.dialogueSeen;
-        } else {
-            p.questFlags  = 0;
-            p.dialogueSeen = -1;
-        }
-    }
-    return true;
+    p.chipsOwned = s.chipsOwned;
+    p.chipsEq    = s.chipsEq;
+    p.bytesOwned = s.bytesOwned;
+    p.questFlags  = s.questFlags;
+    p.dialogueSeen = s.dialogueSeen;
 }
 
-bool Progress::SaveFW(const GameProgressFW& pIn) {
+// read the whole file into a buffer (the blob grew, so the size decides
+// the layout)
+static size_t FWReadAll(u8* buf, size_t max) {
+    FILE* f = StorageOpen("fnafworld", "rb", false);
+    if (!f) return 0;
+    size_t rd = fread(buf, 1, max, f);
+    fclose(f);
+    StorageClose();
+    return rd;
+}
+
+bool Progress::LoadFW(GameProgressFW& p, int slot) {
+    ResetFW(p);
+    if (slot < 0 || slot > 2) slot = 0;
+    static u8 buf[sizeof(FWSaveBlob) + 64];
+    memset(buf, 0, sizeof(buf));
+    const size_t rd = FWReadAll(buf, sizeof(buf));
+    if (!rd) return false;
+
+    // v4: three slots
+    if (rd == sizeof(FWSaveBlob)) {
+        FWSaveBlob b;
+        memcpy(&b, buf, sizeof(b));
+        if (b.magic != FW_PROGRESS_MAGIC) return false;
+        if (b.version != FW_PROGRESS_VERSION) return false;
+        const u32* w = reinterpret_cast<const u32*>(&b);
+        u32 sum = 0;
+        for (size_t i = 0; i < offsetof(FWSaveBlob, checksum) / sizeof(u32); ++i) sum ^= w[i];
+        if (b.checksum != (sum ^ 0x5A5A5A5Au)) return false;   // corrupt
+        if (!b.slots[slot].used) return false;                  // the slot is empty
+        FWSlotToProgress(b.slots[slot], p);
+        return true;
+    }
+    // v1: 8 words (magic..lastFrame + checksum, the checksum landed
+    // where party[0] now sits)
+    const size_t kV1Bytes = 32;
+    if (rd == kV1Bytes) {
+        const u32* w = reinterpret_cast<const u32*>(buf);
+        if (w[0] != FW_PROGRESS_MAGIC || w[1] != 1) return false;
+        u32 sum = 0;
+        for (size_t i = 0; i < 7; ++i) sum ^= w[i];
+        if (w[7] != (sum ^ 0x5A5A5A5Au)) return false;
+        if (slot != 0) return false;              // the old save was slot 0
+        p.zoneLevel = (i32)w[2];
+        p.fazTokens = (i32)w[3];
+        p.lastX     = (i32)w[4];
+        p.lastY     = (i32)w[5];
+        p.lastFrame = (i32)w[6];
+        if (p.zoneLevel < 1 || p.zoneLevel > 3) p.zoneLevel = 1;
+        return true;
+    }
+    // v2/v3: one save — it becomes slot 0
+    if (rd == sizeof(FWSaveBlobV3)) {
+        FWSaveBlobV3 b;
+        memcpy(&b, buf, sizeof(b));
+        if (b.magic != FW_PROGRESS_MAGIC) return false;
+        if (b.version != 2 && b.version != 3) return false;
+        if (b.checksum != ComputeFWChecksumV3(b)) return false;
+        if (slot != 0) return false;
+        FWSlotData s;
+        memset(&s, 0, sizeof(s));
+        s.zoneLevel = b.zoneLevel;
+        s.fazTokens = b.fazTokens;
+        s.lastX = b.lastX; s.lastY = b.lastY; s.lastFrame = b.lastFrame;
+        for (int i = 0; i < 4; ++i) s.party[i] = b.party[i];
+        s.chipsOwned = b.chipsOwned; s.chipsEq = b.chipsEq; s.bytesOwned = b.bytesOwned;
+        if (b.version >= 3) {
+            s.questFlags = b.questFlags;
+            s.dialogueSeen = b.dialogueSeen;
+        } else {
+            s.questFlags = 0;
+            s.dialogueSeen = -1;
+        }
+        s.used = 1;
+        FWSlotToProgress(s, p);
+        return true;
+    }
+    return false;                                 // fresh / junk
+}
+
+static bool SaveFWInternal(const Progress::GameProgressFW& pIn, int slot, bool used) {
+    if (slot < 0 || slot > 2) slot = 0;
     FWSaveBlob b;
     memset(&b, 0, sizeof(b));
     b.magic     = FW_PROGRESS_MAGIC;
     b.version   = FW_PROGRESS_VERSION;
-    b.zoneLevel = pIn.zoneLevel < 1 ? 1 : (pIn.zoneLevel > 3 ? 3 : pIn.zoneLevel);
-    b.fazTokens = pIn.fazTokens;
-    b.lastX     = (i32)pIn.lastX;
-    b.lastY     = (i32)pIn.lastY;
-    b.lastFrame = pIn.lastFrame;
-    for (int i = 0; i < 4; ++i) b.party[i] = pIn.party[i];
-    b.chipsOwned = pIn.chipsOwned;
-    b.chipsEq    = pIn.chipsEq;
-    b.bytesOwned = pIn.bytesOwned;
-    b.questFlags  = pIn.questFlags;
-    b.dialogueSeen = pIn.dialogueSeen;
+    // keep the other slots: the file is rewritten whole, so read it first
+    {
+        static u8 buf[sizeof(FWSaveBlob) + 64];
+        memset(buf, 0, sizeof(buf));
+        const size_t rd = FWReadAll(buf, sizeof(buf));
+        if (rd == sizeof(FWSaveBlob)) {
+            FWSaveBlob old;
+            memcpy(&old, buf, sizeof(old));
+            const u32* w = reinterpret_cast<const u32*>(&old);
+            u32 sum = 0;
+            for (size_t i = 0; i < offsetof(FWSaveBlob, checksum) / sizeof(u32); ++i) sum ^= w[i];
+            if (old.magic == FW_PROGRESS_MAGIC &&
+                old.version == FW_PROGRESS_VERSION &&
+                old.checksum == (sum ^ 0x5A5A5A5Au)) {
+                memcpy(b.slots, old.slots, sizeof(b.slots));
+            }
+        } else if (rd == sizeof(FWSaveBlobV3)) {
+            // the old single save migrates into slot 0
+            FWSaveBlobV3 o;
+            memcpy(&o, buf, sizeof(o));
+            if (o.magic == FW_PROGRESS_MAGIC &&
+                (o.version == 2 || o.version == 3) &&
+                o.checksum == ComputeFWChecksumV3(o)) {
+                FWSlotData s;
+                memset(&s, 0, sizeof(s));
+                s.zoneLevel = o.zoneLevel; s.fazTokens = o.fazTokens;
+                s.lastX = o.lastX; s.lastY = o.lastY; s.lastFrame = o.lastFrame;
+                for (int i = 0; i < 4; ++i) s.party[i] = o.party[i];
+                s.chipsOwned = o.chipsOwned; s.chipsEq = o.chipsEq; s.bytesOwned = o.bytesOwned;
+                if (o.version >= 3) { s.questFlags = o.questFlags; s.dialogueSeen = o.dialogueSeen; }
+                else { s.questFlags = 0; s.dialogueSeen = -1; }
+                s.used = 1;
+                b.slots[0] = s;
+            }
+        }
+    }
+    FWSlotData& s = b.slots[slot];
+    s.zoneLevel = pIn.zoneLevel < 1 ? 1 : (pIn.zoneLevel > 3 ? 3 : pIn.zoneLevel);
+    s.fazTokens = pIn.fazTokens;
+    s.lastX     = (i32)pIn.lastX;
+    s.lastY     = (i32)pIn.lastY;
+    s.lastFrame = pIn.lastFrame;
+    for (int i = 0; i < 4; ++i) s.party[i] = pIn.party[i];
+    s.chipsOwned = pIn.chipsOwned;
+    s.chipsEq    = pIn.chipsEq;
+    s.bytesOwned = pIn.bytesOwned;
+    s.questFlags  = pIn.questFlags;
+    s.dialogueSeen = pIn.dialogueSeen;
+    s.used = used ? 1 : 0;
     b.checksum  = ComputeFWChecksum(b);
 
     FILE* f = StorageOpen("fnafworld", "wb", true);
@@ -1146,10 +1276,50 @@ bool Progress::SaveFW(const GameProgressFW& pIn) {
     return put == sizeof(b);
 }
 
-void Progress::WipeFW() {
+bool Progress::SaveFW(const GameProgressFW& pIn, int slot) {
+    return SaveFWInternal(pIn, slot, true);
+}
+
+bool Progress::FWSlotUsed(int slot) {
+    if (slot < 0 || slot > 2) return false;
+    static u8 buf[sizeof(FWSaveBlob) + 64];
+    memset(buf, 0, sizeof(buf));
+    const size_t rd = FWReadAll(buf, sizeof(buf));
+    if (rd == sizeof(FWSaveBlob)) {
+        FWSaveBlob b;
+        memcpy(&b, buf, sizeof(b));
+        if (b.magic != FW_PROGRESS_MAGIC || b.version != FW_PROGRESS_VERSION) return false;
+        const u32* w = reinterpret_cast<const u32*>(&b);
+        u32 sum = 0;
+        for (size_t i = 0; i < offsetof(FWSaveBlob, checksum) / sizeof(u32); ++i) sum ^= w[i];
+        if (b.checksum != (sum ^ 0x5A5A5A5Au)) return false;
+        return b.slots[slot].used != 0;
+    }
+    // the old single-save files live in slot 0
+    if (slot != 0) return false;
+    if (rd == sizeof(FWSaveBlobV3)) {
+        FWSaveBlobV3 b;
+        memcpy(&b, buf, sizeof(b));
+        return b.magic == FW_PROGRESS_MAGIC &&
+               (b.version == 2 || b.version == 3) &&
+               b.checksum == ComputeFWChecksumV3(b);
+    }
+    if (rd == 32) {
+        const u32* w = reinterpret_cast<const u32*>(buf);
+        if (w[0] != FW_PROGRESS_MAGIC || w[1] != 1) return false;
+        u32 sum = 0;
+        for (size_t i = 0; i < 7; ++i) sum ^= w[i];
+        return w[7] == (sum ^ 0x5A5A5A5Au);
+    }
+    return false;
+}
+
+void Progress::WipeFW(int slot) {
+    // v2.158: the wipe makes the slot EMPTY (the dump's file setup shows
+    // "New Game" for a slot without a save) - not a reset-but-used save.
     GameProgressFW p;
     ResetFW(p);
-    SaveFW(p);
+    SaveFWInternal(p, slot, false);
 }
 
 
