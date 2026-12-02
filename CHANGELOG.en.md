@@ -13,10 +13,10 @@ comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
   Freddy", "Nightmare Bonnie", "Nightmare Chica", "Nightmare Foxy",
   "Nightmare Fredbear", "Plushtrap", and the seventh one — "Nightmare" —
   only after the night 7 is beaten).
-- **The atlas carries a "Wasco Sans" face now** (18 faces). The face is
-  not a standard Windows font, so the atlas bakes the mapped free
-  substitute (Noto Sans) under the CTF face name; the bake script
-  prefers `fonts/Windows/WASCOSANS.TTF` when the system has one.
+- **The atlas carries a "Wasco Sans" face now** (18 faces) — the real
+  one: the family `wscsn*.TTF` is in `fonts/Windows/` and the bank's
+  entry asks for the **bold** face (`wscsnbd.TTF`, weight=700), which
+  is what the bake takes.
 - **The font bank's index and its LOGFONT handle were mixed up in the
   docs** (`docs/FNAF234_TEXT.md`): a `Text` object asks for the bank by
   INDEX, while the font dump prints both (`[i] handle=N "face"`). The

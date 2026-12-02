@@ -155,7 +155,7 @@ Two faces the games ask for are **not** in the atlas, with a substitute:
 |---|---|---|
 | Fixedsys | Terminal | SL's `custom level` object asks for Fixedsys; the atlas carries the Terminal raster face (the same 8 px machine grid) |
 | Systemo Linotypeull | Times New Roman | FNAF World's broken font name — the runtime cannot resolve it either, so the version string falls back to the title screen's other face |
-| Wasco Sans | Noto Sans | FNAF4's extras' animatronic names — not a standard Windows font, so the atlas carries the free substitute under the CTF face name (the bake prefers `fonts/Windows/WASCOSANS.TTF` when the system has one) |
+| Wasco Sans | — (the real face) | FNAF4's extras' animatronic names — the family `wscsn*.TTF` is in `fonts/Windows/`, and the bank's entry asks for the **bold** face (`wscsnbd.TTF`), so the atlas bakes that one |
 
 ### The atlas coverage check (v2.159)
 
@@ -193,8 +193,8 @@ Tekton Pro X, Quartz MS, MS Serif, Nirmala UI, Roboto, System) — they
 need the Windows originals on the build machine (see
 `fonts/FONT-MAPPING-WINDOWS.csv`). None of them is on a visible text
 anymore: the last one was FNAF4's extras animatronic names, and since
-v2.160 the atlas carries **Wasco Sans** (the mapped Noto Sans
-substitute) and the names are drawn.
+v2.160 the atlas carries **Wasco Sans** (the real bold face from
+`fonts/Windows/wscsnbd.TTF`) and the names are drawn.
 
 ### v2.154: FNAF4's cutscene text — Book Antiqua, not LCD Solid
 

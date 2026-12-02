@@ -13,10 +13,9 @@
   («Nightmare Freddy», «Nightmare Bonnie», «Nightmare Chica»,
   «Nightmare Foxy», «Nightmare Fredbear», «Plushtrap» и седьмое —
   «Nightmare» — только после прохождения седьмой ночи).
-- **В атласе теперь есть лицо «Wasco Sans»** (18 лиц). Это не
-  стандартный шрифт Windows, поэтому в атлас печётся отображённая
-  свободная замена (Noto Sans) под именем CTF-лица; bake-скрипт
-  предпочитает `fonts/Windows/WASCOSANS.TTF`, если система его имеет.
+- **В атласе теперь есть лицо «Wasco Sans»** (18 лиц) — настоящее:
+  семейство `wscsn*.TTF` лежит в `fonts/Windows/`, а запись банка просит
+  **bold** (`wscsnbd.TTF`, weight=700) — именно его и печёт bake.
 - **В доках перепутаны индекс банка и handle шрифта**
   (`docs/FNAF234_TEXT.md`): `Text`-объект просит банк по ИНДЕКСУ, а дамп
   печатает и то, и другое (`[i] handle=N "face"`). Поэтому список лиц

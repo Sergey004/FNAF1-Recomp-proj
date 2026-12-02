@@ -69,6 +69,7 @@ the system has it, the **free substitute from `Fonts/`** otherwise
 (`FONT-MAPPING.csv` names the substitute for every face). So the atlas
 bakes on any machine and uses the real Windows faces wherever the
 system provides them. `Wasco Sans` (FNAF4's extras' animatronic names)
-is not a standard Windows font: the atlas carries the mapped Noto Sans
-under the CTF face name, and `Windows/WASCOSANS.TTF` is preferred when
-it is dropped in.
+is not a standard Windows font, but the family is in `Windows/`
+(`wscsn*.TTF`): the bake takes the **bold** file (`wscsnbd.TTF` — the
+bank's entry has weight=700) and falls back to the free Noto Sans if the
+family is missing.

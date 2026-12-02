@@ -51,5 +51,5 @@ python3 tools/gen_font_atlas.py \
     "fonts/Fonts/Display/5computers-in-love/5computers-in-love.ttf" \
     "fonts/Fonts/Display/OCR A Extended Regular.ttf" \
     "fonts/Fonts/Display/OCR A Std.ttf" \
-    "$(pick fonts/Fonts/General/NotoSans-Regular.ttf fonts/Windows/WASCOSANS.TTF fonts/Windows/WascoSans.ttf):14:Wasco Sans" \
+    "$(pick fonts/Fonts/General/NotoSans-Regular.ttf fonts/Windows/wscsnbd.TTF):14:Wasco Sans" \
     --out include/font_atlas.h
