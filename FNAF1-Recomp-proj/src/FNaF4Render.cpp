@@ -558,8 +558,9 @@ void FNaF4Render::RenderExtras(const FNaF4Game& game) {
             // v2.160: the atlas carries the Wasco Sans face (the mapped
             // substitute - the face is not a Windows font).
             FaceScope fs(m_text, FontFace::WascoSans);
+            // the paragraph's own colour: (139,0,0) - a dark red
             const i32 w = m_text->MeasureText(kNames[ex.pick]);
-            F4DrawText(m_text, 586.0f - (f32)w, 34.0f, kNames[ex.pick], 0xFFFFFFFF);
+            F4DrawText(m_text, 586.0f - (f32)w, 34.0f, kNames[ex.pick], 0xFF8B0000u);
         }
     }
 
