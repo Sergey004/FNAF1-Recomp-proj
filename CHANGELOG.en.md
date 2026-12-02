@@ -17,6 +17,13 @@ comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
   not a standard Windows font, so the atlas bakes the mapped free
   substitute (Noto Sans) under the CTF face name; the bake script
   prefers `fonts/Windows/WASCOSANS.TTF` when the system has one.
+- **The font bank's index and its LOGFONT handle were mixed up in the
+  docs** (`docs/FNAF234_TEXT.md`): a `Text` object asks for the bank by
+  INDEX, while the font dump prints both (`[i] handle=N "face"`). The
+  per-object face list was therefore off by the handle mapping — the
+  extras' names (index 5) really do ask for **Wasco Sans**, and the
+  yellow "talk box" (index 10) really does ask for **LCD Solid**. The
+  bank's own table was right; the exe's dump was re-run to settle it.
 - **The font bake prefers your Windows originals everywhere.** Every face
   in `tools/bake_font_atlas.sh` now resolves through a `pick` helper:
   the Windows original from `fonts/Windows/` when it is there, the free

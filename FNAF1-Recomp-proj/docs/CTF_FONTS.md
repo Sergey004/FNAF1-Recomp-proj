@@ -199,7 +199,15 @@ substitute) and the names are drawn.
 ### v2.154: FNAF4's cutscene text — Book Antiqua, not LCD Solid
 
 The FNAF4 font bank (dumped with `CTFAK_DUMP_FONTS=1` on
-`FiveNightsatFreddys4.exe`) has 11 entries:
+`FiveNightsatFreddys4.exe`) has 11 entries — the dump prints them as
+`[i] handle=N "face" h=-H weight=W`, where **i is the bank index a
+`Text` object asks for** and N is the LOGFONT handle (they differ!):
+`[0] handle=3 "Edwardian Script ITC"`, `[1] handle=4 "Castellar"`,
+`[2] handle=0 "Book Antiqua"`, `[3] handle=1 "Book Antiqua"`,
+`[4] handle=5 "Tahoma"`, `[5] handle=7 "Wasco Sans"`,
+`[6] handle=6 "Castellar"`, `[7] handle=9 "Tahoma"`,
+`[8] handle=10 "Times New Roman"`, `[9] handle=12 "Book Antiqua"`,
+`[10] handle=2 "LCD Solid"`.
 
 | item | face | height | weight |
 |---|---|---|---|

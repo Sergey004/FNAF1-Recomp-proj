@@ -47,12 +47,27 @@ Edwardian Script ITC 64(h3) · Castellar 24b(h4)/21(h6) · Book Antiqua
 27(h0)/48(h1)/24b(h12) · Tahoma 29(h5)/16(h9) · Wasco Sans 27b(h7) · Times NR
 35b(h10) · LCD Solid 32b(h2)
 
-Text objects (13): WARNING Castellar 21 #FF0000 · "DEMO"/"Fun with balloon
-boy" Castellar 24b #8B0000 · "v1.1" Tahoma 16 #8B0000 · "Night" card
-Edwardian 64 #E6E6FA · instructions Book Antiqua 27/24b · "Fun with
-Plushtrap" Book Antiqua 48 · "Click or Press ENTER to play." Wasco Sans 27b ·
-8-bit "w  asd" LCD Solid 32b · "talk box" Times NR 35b (Fredbear plush
-dialogue, set at runtime) · "PRESS ENTER" Castellar 21 red.
+**The `(hN)` above is the font's LOGFONT HANDLE, not its bank index.** A
+`Text` object asks for the bank by INDEX, so the faces below are the
+indexes read out of the objects (v2.160, checked against the exe's own
+font dump: `CTFAK_DUMP_FONTS=1` on FiveNightsatFreddys4.exe — the bank
+lines are `[i] handle=N "face" h=-H weight=W`).
+
+Text objects (13), each with the index it asks for: WARNING (6) Castellar
+21 #FF0000 · "DEMO"/"Fun with balloon boy" (4) Tahoma 29 #8B0000 · "v1.1"
+(9) Book Antiqua 24b #8B0000 · "Night" card (3) Book Antiqua 48 #E6E6FA ·
+the instructions (12 — OUT OF the 11-entry bank, so the runtime falls
+back) and (0) Edwardian Script ITC 64 · "Fun with Plushtrap" (1) Castellar
+24b · **the extras' animatronic names (5) Wasco Sans 27b #8B0000** (the
+only object in the game that asks for Wasco Sans) · "Click or Press ENTER
+to play." (7) Tahoma 16 · 8-bit "w asd" (2) Book Antiqua 27 · **"talk
+box" (10) LCD Solid 32b** (the yellow dialogue — the Fredbear plush
+lines, set at runtime; the console shows a serif there, see
+CTF_FONTS.md) · "PRESS ENTER" (6) Castellar 21 red.
+
+The two lists above (the bank by handle, the objects by index) used to be
+mixed up in this file — the faces in the "Text objects" line were the
+HANDLE's face, not the index's. Fixed in v2.160.
 
 ## Consequence for the port
 
