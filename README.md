@@ -51,6 +51,26 @@ that game's own dump).
 > deliberate deviation from the dump is labelled as such in the code and in
 > the changelog.
 
+## Status (v2.161)
+
+**Latest changes (v2.161, brief):**
+
+- **Three Sister Location wave-2 screens were black and now show their
+  art** — the dump's frames 17/26/35 are bigger than the window and the
+  CTF runtime scrolls them. The port now uses the dump's "set scroll
+  position" convention (the viewport's top-left = the marker minus half
+  the viewport).
+- **The black overlays use the dump's own alpha** — the CTF `blend` byte
+  is the object's alpha and the "set ink coefficient" events drive the
+  fades; the covers no longer hide whole screens.
+- **The wave-2 animations run from the frame's start** (the CTF runtime
+  restarts them with the frame) — the custom night menu and the custom
+  8-bit cutscene got their art back too.
+- Details: CHANGELOG v2.161.
+
+
+---
+
 ## Status (v2.160)
 
 **Latest changes (v2.160, brief):**

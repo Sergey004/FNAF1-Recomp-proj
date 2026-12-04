@@ -136,10 +136,32 @@ public:
     f32    GetPan()       const { return m_pan; }
     f32    GetPanTarget() const { return m_panTarget; }
     f32    GetCardT()     const { return m_cardT; }
+    // v2.161: the time since the current FRAME started (the CTF runtime
+    // restarts every object's animation with the frame) — the wave-2
+    // screens' animation clock.
+    f32    GetFrameT()    const { return m_frameT; }
     i32    GetGoTo()      const { return m_goTo; }
     i32    GetScriptEvent() const { return m_scriptEvent; }
     i32    GetPick()      const { return m_psPick; }        // the P&S button pick
     f32    GetDeskHold()  const { return m_deskHold; }      // the eye-match fill
+
+    // ---- v2.161: the wave-2 screens' camera + the overlays' alpha ----
+    // The dump's frames 17/26/35 are bigger than the 1280x720 window and
+    // the CTF runtime scrolls them: the "set scroll position" action
+    // (Game act #7) puts the viewport's top-left at the marker object's
+    // position MINUS half the viewport - the same convention the FNAF3
+    // and FNAF4 minigames use (their "watch screen" marker sits at the
+    // viewport's centre).  The black overlays ("black", "black 2",
+    // "fade") are drawn with the alpha the dump's alterables drive
+    // ("set ink coefficient" = the object's alpha).
+    f32    GetCamX()      const { return m_camX; }
+    f32    GetCamY()      const { return m_camY; }
+    // the alpha the dump's events give an overlay object on the current
+    // screen; -1 = the object's own alpha (the dump's `blend` byte).
+    i32    WaveOverlayAlpha(const char* name) const;
+    // the final cutscene's parallax (the dump's frame 35 groups 1/7)
+    f32    GetParallaxA() const { return m_parallaxA; }
+    f32    GetParallaxB() const { return m_parallaxB; }
 
     // the walk model
     i32    GetProgress()  const { return m_progress; }
@@ -252,6 +274,7 @@ private:
     void TickCustWin(f32 dt);                      // 8bit first / menu
     void TickCust8bit(f32 dt, const SLInputs& in); // the first-win cutscene
     void TickFinalCS(f32 dt, const SLInputs& in);  // the custom final cutscene
+    void TickGame8Bit(f32 dt, const SLInputs& in); // v2.161: the 8-bit Baby Game
     void TickWalkRoom(f32 dt, const SLInputs& in);   // the shared walk skeleton
     void NightStart();                                // the presets per night
 
@@ -343,6 +366,8 @@ private:
     f32    m_previewT;       // v2.74: the EXTRAS jumpscare preview (never
                              // routes to the game over)
     f32    m_cardT;          // per-screen timer
+    f32    m_frameT;         // v2.161: the time since the frame started
+    Screen m_lastScreen;     // v2.161: to reset m_frameT on a frame change
     f32    m_time;
 
     // the win / girl-voice lines
@@ -385,6 +410,19 @@ private:
     f32    m_curSpeed;       // px/s (the "cursor speed" setting)
     bool   m_curWrap;        // the wraparound at the screen edges
     bool   m_curVisible;     // the screens that show the cursor sprite
+
+    // v2.161: the wave-2 screens' camera (the viewport's top-left in the
+    // frame's world) + the black overlays' alpha (the dump's alterable
+    // ramps) + the final cutscene's parallax offsets
+    f32    m_camX, m_camY;
+    i32    m_inkBlack;       // frame 17's "black"  (the slow fade-in)
+    i32    m_inkBlack2;      // frame 17's "black 2" (the 3 s cover)
+    i32    m_inkIntro;       // frame 17's "Active" (the 1252 art layer)
+    i32    m_inkFinal;       // frame 35's "Active" (the black over the pan)
+    bool   m_fadeAlive;      // frame 26's "fade" overlay (destroyed at 51)
+    bool   m_panOn;          // frame 35: the pan runs (focus.alterable[0])
+    f32    m_parallaxA;      // frame 35: the "Active 3" layer's offset
+    f32    m_parallaxB;      // frame 35: the "Active 4"/"Active 8" offset
 
     // the fnaf_sl save state (keys: current/intro/beat1/beat3/keycard/104)
     bool   m_saveDirty;

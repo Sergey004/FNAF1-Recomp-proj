@@ -14,6 +14,7 @@
 #include "TextRenderer.h"
 #include "XdkCompat.h"
 #include <cstdio>
+#include <string.h>     // v2.161: strcmp (the dump's object names)
 
 namespace fnaf {
 
@@ -468,22 +469,52 @@ void SLRender::RenderHold(const char* caption) {
 // v2.155: the wave-2 screens are drawn from the dump's own instance list
 // (include/SLWave.h): the sprites first, then the animated objects (each
 // cell at the object's place, `speed x 0.6` fps at 60 Hz).
-static void DrawWave(PakLoader* pak, SpriteBatch* batch,
+//
+// v2.161: the dump's camera + the dump's alpha model:
+//  * the camera is the viewport's top-left in the frame's world — the
+//    CTF runtime scrolls the big frames (17/26/35) with the "set scroll
+//    position" action, which puts the marker object at the viewport's
+//    centre;
+//  * every instance carries the object's own alpha (the CTF `blend`
+//    byte: 0 = transparent, 255 = opaque) and the black overlays take
+//    the alpha the dump's alterables drive ("set ink coefficient").
+static void DrawWave(PakLoader* pak, SpriteBatch* batch, const SLGame& game,
                      const SLWaveInst* sprites, int spriteCount,
                      const SLWaveAnim* anims, int animCount,
-                     f32 time, f32 panX) {
+                     f32 time, f32 camX, f32 camY) {
     if (!batch) return;
     for (int i = 0; i < spriteCount; ++i) {
         const SLWaveInst& s = sprites[i];
-        D(pak, batch, s.img, s.x - panX, (f32)s.y, (f32)s.w, (f32)s.h, 0xFFFFFFFF);
+        i32 alpha = game.WaveOverlayAlpha(s.name);
+        if (alpha < 0) alpha = s.alpha;
+        if (alpha <= 0) continue;
+        // the final cutscene's parallax (the dump's frame 35 groups 1/7)
+        f32 dx = 0.0f;
+        if (s.name) {
+            if (strcmp(s.name, "Active 3") == 0) dx = game.GetParallaxA();
+            else if (strcmp(s.name, "Active 4") == 0 ||
+                     strcmp(s.name, "Active 8") == 0) dx = game.GetParallaxB();
+        }
+        // the "scrolling independent" objects (the fades) stay on the
+        // screen - the camera does not move them
+        const f32 ox = (s.flags & 1) ? 0.0f : camX;
+        const f32 oy = (s.flags & 1) ? 0.0f : camY;
+        D(pak, batch, s.img, (f32)s.x - ox + dx, (f32)s.y - oy,
+          (f32)s.w, (f32)s.h, ((u32)alpha << 24) | 0x00FFFFFFu);
     }
     for (int i = 0; i < animCount; ++i) {
         const SLWaveAnim& a = anims[i];
         if (!a.cells || a.count <= 0) continue;
+        i32 alpha = game.WaveOverlayAlpha(a.name);
+        if (alpha < 0) alpha = a.alpha;
+        if (alpha <= 0) continue;
         int idx = (int)(time * a.fps) % a.count;
         if (idx < 0) idx += a.count;
         const SLWaveAnimCell& c = a.cells[idx];
-        D(pak, batch, c.img, c.x - panX, (f32)c.y, (f32)c.w, (f32)c.h, 0xFFFFFFFF);
+        const f32 ox = (a.flags & 1) ? 0.0f : camX;
+        const f32 oy = (a.flags & 1) ? 0.0f : camY;
+        D(pak, batch, c.img, (f32)c.x - ox, (f32)c.y - oy,
+          (f32)c.w, (f32)c.h, ((u32)alpha << 24) | 0x00FFFFFFu);
     }
 }
 
@@ -491,39 +522,46 @@ void SLRender::RenderWave2(const SLGame& game) {
     // v2.155: the wave-2 screens are the dump's own instance lists now
     // (include/SLWave.h) — the old build drew a hand-picked handful of
     // sprites per frame (the custom night's backdrop alone is 180 tiles).
-    const f32 t = game.GetTime();
+    // v2.161: the dump's camera (the viewport's top-left in the frame's
+    // world).  The frames that fit the window (16/27/29-34) scroll at 0.
+    const f32 camX = game.GetCamX();
+    const f32 camY = game.GetCamY();
+    // v2.161: the animations run from the FRAME's start (the CTF runtime
+    // restarts every object's animation with the frame), so the clock is
+    // the screen's own elapsed time - not the game's global time.
+    const f32 at = game.GetFrameT();
     if (!m_batch) return;
     switch (game.GetScreen()) {
         case SLGame::SCR_CUTN4:                     // frame 16
-            DrawWave(m_pak, m_batch, SLCutN4Sprites, SLCutN4SpriteCount,
-                     SLCutN4Anims, SLCutN4AnimCount, t, 0.0f);
+            DrawWave(m_pak, m_batch, game, SLCutN4Sprites, SLCutN4SpriteCount,
+                     SLCutN4Anims, SLCutN4AnimCount, at, 0.0f, 0.0f);
             break;
         case SLGame::SCR_INTRO4:                    // frame 17
-            DrawWave(m_pak, m_batch, SLIntro4Sprites, SLIntro4SpriteCount,
-                     SLIntro4Anims, SLIntro4AnimCount, t, 0.0f);
+            DrawWave(m_pak, m_batch, game, SLIntro4Sprites, SLIntro4SpriteCount,
+                     SLIntro4Anims, SLIntro4AnimCount, at, camX, camY);
             break;
         case SLGame::SCR_GAME8BIT:                   // frame 26
-            DrawWave(m_pak, m_batch, SLBaby8Sprites, SLBaby8SpriteCount,
-                     SLBaby8Anims, SLBaby8AnimCount, t, 0.0f);
+            DrawWave(m_pak, m_batch, game, SLBaby8Sprites, SLBaby8SpriteCount,
+                     SLBaby8Anims, SLBaby8AnimCount, at, camX, camY);
             break;
         case SLGame::SCR_FINAL: {                   // frame 27
-            DrawWave(m_pak, m_batch, SLFinalSprites, SLFinalSpriteCount,
-                     SLFinalAnims, SLFinalAnimCount, t, 0.0f);
+            DrawWave(m_pak, m_batch, game, SLFinalSprites, SLFinalSpriteCount,
+                     SLFinalAnims, SLFinalAnimCount, at, 0.0f, 0.0f);
             DrawCursor(m_pak, m_batch, game);        // v2.157: the pointer
             break;
         }
         case SLGame::SCR_CUSTMENU:                   // frame 29
-            DrawWave(m_pak, m_batch, SLCustMenuSprites, SLCustMenuSpriteCount,
-                     SLCustMenuAnims, SLCustMenuAnimCount, t, 0.0f);
+            DrawWave(m_pak, m_batch, game, SLCustMenuSprites, SLCustMenuSpriteCount,
+                     SLCustMenuAnims, SLCustMenuAnimCount, at, 0.0f, 0.0f);
             DrawCursor(m_pak, m_batch, game);        // v2.157: the pointer
             break;
         case SLGame::SCR_CUSTWAIT:                   // frame 30
-            DrawWave(m_pak, m_batch, SLCustWaitSprites, SLCustWaitSpriteCount,
-                     SLCustWaitAnims, SLCustWaitAnimCount, t, 0.0f);
+            DrawWave(m_pak, m_batch, game, SLCustWaitSprites, SLCustWaitSpriteCount,
+                     SLCustWaitAnims, SLCustWaitAnimCount, at, 0.0f, 0.0f);
             break;
         case SLGame::SCR_CUSTLEVEL: {                // frame 31
-            DrawWave(m_pak, m_batch, SLCustLevelSprites, SLCustLevelSpriteCount,
-                     SLCustLevelAnims, SLCustLevelAnimCount, t, 0.0f);
+            DrawWave(m_pak, m_batch, game, SLCustLevelSprites, SLCustLevelSpriteCount,
+                     SLCustLevelAnims, SLCustLevelAnimCount, at, 0.0f, 0.0f);
             DrawCursor(m_pak, m_batch, game);        // v2.157: the pointer
             break;
         }
@@ -531,16 +569,16 @@ void SLRender::RenderWave2(const SLGame& game) {
             D(m_pak, m_batch, 1491, 0.0f, 0.0f, 1280.0f, 720.0f, 0xFFFFFFFF);
             break;
         case SLGame::SCR_CUSTWIN:                    // frame 33
-            DrawWave(m_pak, m_batch, SLCustWinSprites, SLCustWinSpriteCount,
-                     SLCustWinAnims, SLCustWinAnimCount, t, 0.0f);
+            DrawWave(m_pak, m_batch, game, SLCustWinSprites, SLCustWinSpriteCount,
+                     SLCustWinAnims, SLCustWinAnimCount, at, 0.0f, 0.0f);
             break;
         case SLGame::SCR_CUST8BIT:                   // frame 34
-            DrawWave(m_pak, m_batch, SLCust8Sprites, SLCust8SpriteCount,
-                     SLCust8Anims, SLCust8AnimCount, t, 0.0f);
+            DrawWave(m_pak, m_batch, game, SLCust8Sprites, SLCust8SpriteCount,
+                     SLCust8Anims, SLCust8AnimCount, at, 0.0f, 0.0f);
             break;
         case SLGame::SCR_FINALCS:                    // frame 35
-            DrawWave(m_pak, m_batch, SLFinalCutSprites, SLFinalCutSpriteCount,
-                     SLFinalCutAnims, SLFinalCutAnimCount, t, 0.0f);
+            DrawWave(m_pak, m_batch, game, SLFinalCutSprites, SLFinalCutSpriteCount,
+                     SLFinalCutAnims, SLFinalCutAnimCount, at, camX, camY);
             break;
         default:
             break;

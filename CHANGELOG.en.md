@@ -3,6 +3,55 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.161 — the SL wave-2 screens: the camera, the fades and the alpha
+
+- **Three Sister Location screens were black and now show their art.**
+  The dump's frames 17 ("intro"), 26 ("8-bit Baby Game") and 35 ("Final
+  Cutscene") are bigger than the 1280x720 window, and the CTF runtime
+  scrolls them — the port drew them 1:1 with no camera, so their art sat
+  outside the window. The dump's **"set scroll position"** action (Game
+  act #7) puts the viewport's top-left at the marker object's position
+  **minus half the viewport** — the same convention FNAF3's "watch
+  screen", FNAF4's "follow" and SL's own "screen follow" markers use
+  (they all sit at the viewport's centre). The port now has that camera:
+  the intro card looks at (0,2151) of its 1280x3000 strip, the 8-bit
+  game at the board's left end (0,0) and the final cutscene at (54,274)
+  — where the focus marker creeps right and up after 15 s (the dump's
+  groups 1/3/12, with the "Active 3"/"Active 4"/"Active 8" parallax).
+- **The black overlays are drawn with the dump's own alpha.** The CTF
+  object's `blend` byte is its alpha (0 = transparent, 255 = opaque) and
+  the "set ink coefficient" action replaces it — the dump drives the
+  fades from the object's alterable. The port drew every instance
+  opaque, so the covers ("black 2", "fade in", "fade out", the 8-bit
+  game's flash) hid whole screens. The generator now takes the black
+  covers' alpha from the dump's ink events, and the game drives the
+  ramps: the intro card's cover clears at 3 s (the "intro" voice), the
+  8-bit game's flash dies after 51 frames, the final cutscene fades to
+  black while the pan runs. The covers are "scrolling independent"
+  objects — they stay on the screen, the camera does not move them.
+- **The wave-2 animations run from the frame's start** (the CTF runtime
+  restarts every object's animation with the frame) — the screens use
+  their own frame clock now, not the game's global time. That also
+  un-blackened the custom night menu (0.99% → 32.4% lit pixels) and the
+  custom 8-bit cutscene (7.5% → 74.0%).
+- **The beat test presses A during the prologue.** The dump's frame 16
+  stage machine waits for an input on its minigame stages, and the test
+  never pressed anything there, so the SL playthrough stopped in the
+  prologue (the test was stale since v2.158). The SL playthrough and the
+  resume test pass again.
+- **Known gaps (labeled in the code):** the intro card's marker has a
+  CTF "Ball" movement (speed 6 / randomizer 20 / angles 2) whose exact
+  path the runtime computes — the port keeps the marker at its
+  frame-start position; the "fade in"/"fade out" ramps of the frames
+  16/27/31/34 are not modelled (their covers stay clear); the custom
+  night win screen (the fireworks and the "FAKE ENDING" text) and the
+  8-bit Baby Game's own play are still not implemented.
+- Files: `tools/offline/gen_slwave.py` + `include/SLWave.h`
+  (regenerated), `src/SLGame.cpp` + `include/SLGame.h`, `src/SLRender.cpp`,
+  `tools/offline/main_offline.cpp`, `tools/offline/beat_test.cpp`,
+  `docs/SL_LAYERS.md`, `src/main.cpp` (banners v2.161) — all existing,
+  nothing for the .vcxproj.
+
 ## v2.160 — the FNAF4 extras' names, the Wasco Sans face, the F4 text placement
 
 - **FNAF4's extras animatronic names are drawn now** — they were the

@@ -15,6 +15,7 @@
 #include "SLWave.h"      // v2.157: the wave-2 room sizes
 #include "XdkCompat.h"   // Snprintf
 #include <stdlib.h>
+#include <string.h>     // v2.161: strcmp (the overlay names)
 
 namespace fnaf {
 
@@ -125,6 +126,8 @@ void SLGame::ResetToTitle() {
     m_scareT = 0.0f;
     m_scareImg = 0;
     m_cardT = 0.0f;
+    m_frameT = 0.0f;
+    m_lastScreen = m_screen;
     m_time = 0.0f;
     m_winT = 0.0f;
     m_tvT = 0.0f;
@@ -158,6 +161,12 @@ void SLGame::ResetToTitle() {
     m_curSpeed = kSLCursorSpeed;
     m_curWrap = true;         // the console's "cursor wraparound" default
     m_curVisible = false;
+    // v2.161: the wave-2 camera + the overlays' alpha
+    m_camX = 0.0f; m_camY = 0.0f;
+    m_inkBlack = 0; m_inkBlack2 = 0; m_inkIntro = 255; m_inkFinal = 0;
+    m_fadeAlive = true;
+    m_panOn = false;
+    m_parallaxA = 0.0f; m_parallaxB = 0.0f;
 }
 
 void SLGame::Sfx(const char* s, bool loop, i32 ch, i32 vol) {
@@ -401,6 +410,14 @@ void SLGame::TickLoad(f32 dt) {
 
 void SLGame::Tick(f32 dt, const SLInputs& in) {
     m_time += dt;
+    // v2.161: the frame clock — the CTF runtime restarts every object's
+    // animation with the frame, so the wave-2 screens' animations run
+    // from the frame's start.
+    if (m_screen != m_lastScreen) {
+        m_lastScreen = m_screen;
+        m_frameT = 0.0f;
+    }
+    m_frameT += dt;
 
     // v2.157: the right stick moves the virtual cursor (the console
     // scheme) — it runs on every screen, the rooms only show it.
@@ -482,6 +499,7 @@ void SLGame::Tick(f32 dt, const SLInputs& in) {
         case SCR_CUSTWIN:   TickCustWin(dt);       break;
         case SCR_CUST8BIT:  TickCust8bit(dt, in);  break;
         case SCR_FINALCS:   TickFinalCS(dt, in);   break;
+        case SCR_GAME8BIT:  TickGame8Bit(dt, in);  break;
         default:
             // the wave-2 screens (scooping chain, extras, custom night, the
             // 8-bit game, the keypad) hold with A -> title (labeled)
@@ -1717,12 +1735,50 @@ void SLGame::TickIntro4(f32 dt, const SLInputs& in) {
     // first-launch monologue was seen) - the port wrote it only on a
     // night-4 death, so a normal night-4 run replayed the monologue on
     // the next boot.
+    //
+    // v2.161: the frame's own look (the dump's frame 17 "intro"):
+    //  * group 1 (frame start): the "intro" sample on channel 4, the
+    //    elevator's idle loop on channel 2, "black 2".alterable := 255
+    //    (the black cover over the card) and "Active".alterable := 255
+    //    (the 1252 art layer);
+    //  * group 2: after 3000 ms (and while the "intro" sample plays)
+    //    the cover clears ("black 2".alterable := 0) and the theme
+    //    ("Gradual Liquidation") starts;
+    //  * group 5: "black".alterable ramps +1 every 200 ms (the slow
+    //    fade-in over the card);
+    //  * group 3 (every frame): the scroll position follows the "follow"
+    //    marker and the three overlays take their alpha from their
+    //    alterables;
+    //  * group 7: 4000 ms after the frame started (and the cover clear)
+    //    -> frame 11 (Parts and Service).
     if (m_cardT == 0.0f) {
         m_intro = true;
         m_saveDirty = true;
+        Sfx("snd_intro", false, 4, 100);
+        Sfx("snd_elevator idle loopv4", true, 2, 15);
+        m_inkBlack = 0;       // "black".alterable (group 1: still 0)
+        m_inkBlack2 = 255;    // "black 2".alterable := 255 (the cover)
+        m_inkIntro = 255;     // "Active".alterable := 255 (the art layer)
     }
     m_cardT += dt;
-    if (m_cardT >= 2.5f || in.aPressed) {
+    // the camera: the dump's group 3 sets the scroll position to the
+    // "follow" marker (591,2511) - the viewport's top-left is the
+    // marker minus half the viewport.  The frame is exactly the
+    // viewport's wide, so the x is clamped to 0.
+    m_camX = 0.0f;
+    m_camY = 2151.0f;
+    // group 5: the black overlay ramps +1 every 200 ms
+    i32 ramp = (i32)(m_cardT * 5.0f);
+    if (ramp > 255) ramp = 255;
+    m_inkBlack = ramp;
+    // group 2: at 3 s the cover clears and the theme starts
+    if (m_cardT >= 3.0f && m_inkBlack2 != 0) {
+        m_inkBlack2 = 0;
+        SfxStop("snd_intro");
+        Sfx("snd_Gradual Liquidation", true, 1, 100);
+    }
+    // group 7: 4 s -> frame 11 (Parts and Service)
+    if (m_cardT >= 4.0f || in.aPressed) {
         m_screen = SCR_PS;                     // TRANSITIONS: 17 -> 11
         m_cardT = 0.0f;
     }
@@ -1959,9 +2015,119 @@ void SLGame::TickCust8bit(f32 dt, const SLInputs& in) {
 }
 
 void SLGame::TickFinalCS(f32 dt, const SLInputs& in) {
+    // v2.161: the dump's frame 35 "Final Cutscene" — the long pan:
+    //  * group 2 (every frame): the scroll position follows the "focus"
+    //    marker (694,634) -> the viewport's top-left = the marker minus
+    //    half the viewport;
+    //  * group 12: after 15 s the "Demolition inevitable_5" line plays
+    //    and "focus".alterable := 1 — the pan starts;
+    //  * group 1: the focus creeps +1 x every 40 ms, "Active 3" with it;
+    //    group 3: the focus creeps -1 y every 130 ms;
+    //  * group 7: "Active 4" and "Active 8" creep +1 x every 30 ms (the
+    //    parallax);
+    //  * group 4: the black "Active" ramps +1 every 100 ms once the pan
+    //    runs (the fade to black);
+    //  * group 8/9: when the focus passes 1770 the "Active 6" art
+    //    switches and the "fade out" shows; group 10: 4 s later ->
+    //    frame 29 (Custom menu).
+    if (m_cardT == 0.0f) {
+        // group 11/14: the music + "Michael_Afton_3"
+        Sfx("snd_Michael_Afton_3", false, 2, 100);
+        m_inkFinal = 0;
+        m_panOn = false;
+        m_parallaxA = 0.0f;
+        m_parallaxB = 0.0f;
+    }
     m_cardT += dt;
-    // frame 35 "Final Cutscene" -> the menu (35 -> 29)
-    if (m_cardT >= 10.0f || in.aPressed) { m_screen = SCR_CUSTMENU; m_cardT = 0.0f; }
+    f32 fx = 694.0f, fy = 634.0f;
+    if (m_cardT >= 15.0f) {
+        if (!m_panOn) {
+            m_panOn = true;
+            Sfx("snd_Demolition inevitable_5", false, 2, 100);
+        }
+        const f32 pan = m_cardT - 15.0f;
+        fx += pan * 25.0f;               // +1 x per 40 ms
+        fy -= pan * (1000.0f / 130.0f);  // -1 y per 130 ms
+        m_parallaxA = pan * 25.0f;             // "Active 3"
+        m_parallaxB = pan * (1000.0f / 30.0f); // "Active 4" / "Active 8"
+    }
+    m_camX = fx - 640.0f;
+    m_camY = fy - 360.0f;
+    // the frame is 2280x1220 - the scroll stays inside it
+    if (m_camX < 0.0f) m_camX = 0.0f;
+    if (m_camY < 0.0f) m_camY = 0.0f;
+    if (m_camX > 1000.0f) m_camX = 1000.0f;
+    if (m_camY > 500.0f) m_camY = 500.0f;
+    // group 4: the black overlay ramps +1 every 100 ms (the fade out)
+    if (m_panOn) {
+        i32 ink = (i32)((m_cardT - 15.0f) * 10.0f);
+        if (ink > 255) ink = 255;
+        m_inkFinal = ink;
+    }
+    // group 8/9/10: the focus passes 1770 (at 694 + 25 px/s that is
+    // 58 s after the pan started) -> 4 s later the custom menu
+    if ((fx > 1770.0f && m_cardT >= 62.0f) || in.aPressed) {
+        m_screen = SCR_CUSTMENU;         // TRANSITIONS: 35 -> 29
+        m_cardT = 0.0f;
+    }
+}
+
+// ------------------------------------------------------------
+// v2.161: the 8-bit Baby Game (frame 26) — the minigame the Ballora
+// Gallery offers (TRANSITIONS: 8 -> 26).
+//
+// The dump's own look:
+//  * group 2 (every frame): the scroll position follows the "screen
+//    follow" marker (640,360) — it sits at the viewport's centre, so
+//    the viewport's top-left is (0,0) and the board's left end shows;
+//  * group 74/75: the "fade" overlay's alterable counts up every frame
+//    and the overlay is destroyed at 51 — the CTF runtime runs 50
+//    frames a second, so the flash lasts 1.02 s;
+//  * the "Active 2" CRT border is drawn with the object's own alpha
+//    (105/255 — the generated table carries it).
+// The minigame's own play (the hit box, the projectiles, the goals) is
+// NOT implemented yet — the screen holds (labeled).
+// ------------------------------------------------------------
+void SLGame::TickGame8Bit(f32 dt, const SLInputs& in) {
+    if (m_cardT == 0.0f) {
+        m_fadeAlive = true;
+    }
+    m_cardT += dt;
+    m_camX = 0.0f;      // the "screen follow" marker (640,360)
+    m_camY = 0.0f;
+    if (m_fadeAlive && m_cardT >= 0.85f) m_fadeAlive = false;
+    // the screen holds (the minigame's play is not implemented yet)
+    if (m_cardT >= 12.0f || in.aPressed) {
+        m_screen = SCR_TITLE;
+        m_cardT = 0.0f;
+    }
+}
+
+// ------------------------------------------------------------
+// v2.161: the alpha the dump's events give an overlay object on the
+// current wave-2 screen.  The CTF "set ink coefficient" action (65)
+// sets the object's alpha, and the dump drives it from the object's
+// alterables ("black", "black 2", "Active").  -1 = the object's own
+// alpha (the dump's `blend` byte, carried by the generated table).
+// ------------------------------------------------------------
+i32 SLGame::WaveOverlayAlpha(const char* name) const {
+    if (!name) return -1;
+    switch (m_screen) {
+        case SCR_INTRO4:
+            if (strcmp(name, "black") == 0)   return m_inkBlack;
+            if (strcmp(name, "black 2") == 0) return m_inkBlack2;
+            if (strcmp(name, "Active") == 0)  return m_inkIntro;
+            break;
+        case SCR_FINALCS:
+            if (strcmp(name, "Active") == 0)  return m_inkFinal;
+            break;
+        case SCR_GAME8BIT:
+            if (strcmp(name, "fade") == 0)    return m_fadeAlive ? 255 : 0;
+            break;
+        default:
+            break;
+    }
+    return -1;
 }
 
 } // namespace fnaf

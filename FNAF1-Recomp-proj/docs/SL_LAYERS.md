@@ -152,12 +152,55 @@ Their static art is the dump's own instance list, generated into
 | 31 | custom level | 45 | 8 |
 | 33 | custom night win | 2 | 3 |
 | 34 | custom 8-bit cutscene | 2 | 11 |
-| 35 | Final Cutscene | 6 | 0 |
+| 35 | Final Cutscene | 7 | 0 |
 
-Three of them still need their camera: the intro (the 1280x3000
-scrolling card), the 8-bit Baby Game (12800 px wide) and the final cutscene
-— their art sits outside the frame at the start, so the frames' scroll
-objects have to move it.
+### The camera (v2.161)
+
+Three of the frames are bigger than the 1280x720 window and the CTF
+runtime scrolls them: the **"set scroll position"** action (Game act #7,
+`pos (x,y) rel "<marker>"`) puts the viewport's top-left at the marker
+object's position **minus half the viewport**. The same convention is
+visible in the other games' dumps — FNAF3's "watch screen" marker, FNAF4's
+"follow" marker and SL's own "screen follow" marker all sit at the
+viewport's centre (512,384 in a 1024x768 view; 640,360 in a 1280x720 one).
+
+| frame | the scroll reference | the viewport's top-left |
+|---|---|---|
+| 17 "intro" | the "follow" marker (591,2511) in the 1280x3000 frame | (0, 2151) |
+| 26 "8-bit Baby Game" | the "screen follow" marker (640,360) | (0, 0) — the board's left end |
+| 35 "Final Cutscene" | the "focus" marker (694,634) in the 2280x1220 frame | (54, 274) |
+
+The frame 35's marker **creeps** (the dump's groups 1/3/12): after 15 s
+the pan starts, the focus moves +1 x every 40 ms and -1 y every 130 ms,
+and the "Active 3"/"Active 4"/"Active 8" layers drift with it (the
+parallax). The frame 17's marker has a CTF **"Ball" movement** (speed 6,
+randomizer 20, angles 2) whose exact path the runtime computes — the port
+keeps the marker at its frame-start position (labeled deviation).
+
+### The alpha (v2.161)
+
+The CTF object header's `blend` byte is the object's **alpha**
+(0 = transparent, 255 = opaque), and the **"set ink coefficient"** action
+(act #65) replaces it — the dump drives the fades from the object's own
+alterable. The black covers (image 296 — "black", "black 2", "fade in",
+"fade out", "Active 6", …) are exactly those objects, so the generator
+takes their alpha from the dump's ink events (their alterable's initial
+value, 0) instead of the `blend` byte, and the game drives the ramps
+where the dump does:
+
+| frame | the overlay | the dump's rule |
+|---|---|---|
+| 17 | "black 2" | opaque for the first 3 s (group 1), then clear (group 2) — the cover over the card |
+| 17 | "black" | +1 every 200 ms (group 5) — the slow fade over the card |
+| 26 | "fade" | the black flash; the alterable counts up and the overlay is destroyed at 51 frames (groups 74/75) |
+| 35 | "Active" | +1 every 100 ms once the pan runs (group 4) — the fade to black at the end |
+
+The overlays are **"scrolling independent"** objects (the dump's flag) —
+they stay on the screen, the camera does not move them.
+
+The animations run from the **frame's** start (the CTF runtime restarts
+every object's animation with the frame), so the wave screens use their
+own frame clock (`SLGame::GetFrameT()`), not the game's global time.
 
 ## The death frame (14)
 
