@@ -35,9 +35,10 @@ comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
   start at 0 and only the per-AI timers (g330-g334) pull them down. The
   port applied the night-1 roll to every night.
 - The FNAF3 **art sweep** (every frame's layout against the renderer)
-  is now in the review: the minigame rooms' backdrop pieces, the extras
-  menu buttons, the office's WASD hint and the small-screen button are
-  the largest remaining visual gaps.
+  is now in the review: the extras sub-menus, the office's WASD hints and
+  the small-screen button are the largest remaining visual gaps. (The
+  minigame rooms' walls were a false positive of the first sweep — they
+  are drawn from the dump instance list in `include/FNaF3Arcade.h`.)
 
 ## v2.173 — FNAF2: the missing art found by a per-frame sweep
 
