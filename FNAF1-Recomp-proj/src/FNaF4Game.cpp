@@ -102,6 +102,10 @@ void FNaF4Game::ResetToTitle() {
     m_peeking = false;
     m_leftShut = m_rightShut = false;
     m_listening = 0;
+    // v2.176: the control-tips overlay and the bed view's state
+    m_tips = true;
+    m_bedRandom = 4;
+    m_bedAnimT = 0.0f;
     m_gameover = false;
     m_attackImg = 0;
     m_attackT = 0.0f;
@@ -163,6 +167,9 @@ void FNaF4Game::InitNightState() {
 
     m_foxyIn = false;
     m_closetCounter = 0;
+    m_tips = true;               // v2.176: the control-tips overlay
+    m_bedRandom = 4;             // v2.176: the dump's g411 start value
+    m_bedAnimT = 0.0f;
     m_foxyGotYou = 0;
     m_foxyRollT = 0.0f;
     m_closetTickT = 0.0f;
@@ -546,29 +553,38 @@ void FNaF4Game::TickNightWin(f32 dt, const FNaF4Inputs& in) {
     }
     if (m_winT >= 10.0f) {
         m_winT = 0.0f;
-        // v2.74: the routing must use the BEATEN night — WriteNightResult()
-        // already advanced m_night, so the old comparisons fired one night
-        // early (and never reached the plushtrap / game-over branches).
-        const i32 beaten = m_night - 1;
-        WriteNightResult();
-        if (beaten <= 5) {
-            // g12: -> Cutscenes (scene = the beaten night)
+        // v2.176: the dump's frame 5 routes on the "Night" counter — the
+        // night JUST PLAYED (its g11 writes the INI "night" = Night+1):
+        //   Night <= 5  -> the Cutscenes (g12); the cutscene's scene is the
+        //                  "Night" counter itself (frame 12 g196), so after
+        //                  night 1 the scene is 1 (the hide-and-seek), NOT 0
+        //                  (scene 0 is the title intro);
+        //   Night == 6  -> the ending (g20);
+        //   Night == 7  -> the LOCKBOX (g21; the jump value 7 is the
+        //                  lockbox STORYBOARD SLOT — the dumper prints the
+        //                  file of the same index and mislabels it);
+        //   Night >= 8  -> the title (g23).
+        // The old code used m_night - 1 (the night BEFORE the one played),
+        // so after night 1 the port replayed the title intro and the night
+        // card of night 1 again and the night chain never advanced.
+        const i32 played = m_night;             // the night just finished
+        WriteNightResult();                     // m_night += 1 (the INI write)
+        if (played <= 5) {
+            // g12: -> the Cutscenes (the scene = the beaten night)
             m_cut.Clear();
-            m_cut.scene = beaten <= 4 ? beaten : 4;
+            m_cut.scene = played;
             RequestScreen(SCR_CUTSCENE);
             Sfx("snd_Deep_Ambience_With_Sc", true, 1, 15);
-        } else if (beaten == 6) {
+        } else if (played == 6) {
             RequestScreen(SCR_ENDING);                    // g20: the ending
             m_endT = 0.0f; m_endLine = 0; m_endLetterT = 0.0f; m_endLetters = 0;
-        } else if (beaten == 7) {
-            // g21: night 7 -> the Plushtrap game (the dump's challenge==1
-            // variant goes to the game-over frame; the port has no separate
-            // challenge flag). The old code jumped to the lockbox — that
-            // frame is reached from fr7, not from fr5.
-            RequestScreen(SCR_PLUSH);
-            m_cardT = 0.0f;
+        } else if (played == 7) {
+            // g21: the lockbox (the challenge-mode variant, g22, goes to
+            // the title — the port has no separate challenge flag).
+            RequestScreen(SCR_LOCKBOX);
+            m_lockT = 0.0f;
         } else {
-            RequestScreen(SCR_GAMEOVER);                  // g22/23: -> the game over
+            RequestScreen(SCR_TITLE);                     // g23: -> the title
             m_cardT = 0.0f;
         }
     }
@@ -1127,6 +1143,9 @@ void FNaF4Game::TickBedroom(f32 dt, const FNaF4Inputs& in) {
         } else if (in.downPressed && m_pos == P_CENTER) {
             to = P_BED; dir = 57; walk = true;          // the D-pad down: the bed
         }
+        // v2.176: the D-pad UP toggles the control-tips overlay (the PC
+        // build hides its tips with a key; here it is the free UP key)
+        if (in.upPressed) m_tips = !m_tips;
         if (walk) {
             m_walkTo = to;
             m_walkDir = dir;
@@ -1155,6 +1174,17 @@ void FNaF4Game::TickBedroom(f32 dt, const FNaF4Inputs& in) {
                  (m_pos == P_LEFT || m_pos == P_RIGHT || m_pos == P_CLOSET || m_pos == P_BED));
     if (m_peeking && !wasPeeking)
         Sfx("snd_FLASHLIG_7_GEN-HDF11244", false, 10, 100);
+
+    // ---- v2.176: the bed view (the dump's g410/g411/g232-235) ----
+    // While the player stands in the centre the dump re-rolls the
+    // "random" counter (1..100) every frame; the value it holds when the
+    // player walks to the bed picks the Freddy art there (492, or
+    // 805/806/807 at 1 % each).  The bed animation itself runs at the
+    // dump's speed 90 (90 ticks per frame) while the flashlight is on.
+    if (m_walkT <= 0.0f && m_pos == P_CENTER)
+        m_bedRandom = 1 + (rand() % 100);
+    if (m_pos == P_BED && m_peeking) m_bedAnimT += dt;
+    else                               m_bedAnimT = 0.0f;
 
     // ---- listening (standing at a door holding nothing; g185-192) ----
     m_listening = 0;

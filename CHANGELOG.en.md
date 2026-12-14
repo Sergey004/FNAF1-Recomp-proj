@@ -3,6 +3,43 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.176 — FNAF4: the bed view is its own screen (the dump's g212-239)
+
+- **Looking at the bed now shows the bed, not the room.** The dump creates
+  a separate full-screen "bed view" object when the walk to the bed ends
+  (g212/g213) and it covers the room; the port used to keep the room on
+  screen and only drew a bed picture while the flashlight was held. Per
+  the dump:
+  - without the flashlight the bed is the dark frame **497** (g213/g220);
+  - with the flashlight (X) the Freddy art follows the counter
+    (g231-239): `<= 10` → the "random" pick (**492**, or 805/806/807 at
+    1 % each — the "random" counter is re-rolled every frame while the
+    player stands in the centre, g410), `<= 20` → the animation
+    **423/398/451/402/419**, `<= 30` → **386/383/388/384/385**, `> 30` →
+    **391/393/382/389/390**; the animations run at the dump's speed 90
+    (90 ticks per frame).
+  - Verified against the dump pixels: the offline render of the bed
+    matches image 497 (dark) and 492 (flashlight) pixel-for-pixel.
+- **The control hints are now an optional overlay** ("mod"): the PC build
+  ships them as a text object (objInfo 149 — "Close doors- Hold SHIFT /
+  Use Flashlight- Hold CTRL / Press X to hide tips."), the port draws them
+  with the **console** button names and the **D-pad UP** toggles them.
+  The dump parks that text object off-screen in every frame, so the
+  on-screen position is the port's choice (top-left for now).
+- Fixed a broken `else if` chain in the bedroom renderer that made the
+  forced-flashlight closet view disappear while the tips were on.
+- **The night chain was off by one night** — the dump's night-win frame
+  routes on the "Night" counter, i.e. the night **just played** (its g11
+  writes the INI "night" = Night+1), and the cutscene's scene is that same
+  counter (frame 12 g196). The port used `m_night - 1`, so after night 1 it
+  replayed the title-intro cutscene and the **night 1 card** again, and the
+  night never advanced. Now: night 1 -> cutscene scene 1 -> the plushtrap
+  intro -> the minigame -> the night 2 card; night 5 -> the finale
+  cutscene -> the title; **night 6 -> the ending**; night 7 -> the
+  **lockbox** (the jump value 7 is the lockbox *storyboard slot* — the
+  dumper prints the frame file of the same index and mislabels it);
+  night 8+ -> the title.
+
 ## v2.175 — FNAF4: the console control layout and the dump index
 
 - **The FNAF4 controls now follow the console layout** (the user's table):

@@ -305,25 +305,13 @@ void FNaF4Render::RenderBedroom(const FNaF4Game& game, f32 time, f32 pan) {
                 }
                 break;
             }
-            case FNaF4Game::P_BED: {
-                // the bed art by the Freddy counter (g232-238)
-                const i32 c = game.GetFreddyCounter();
-                if (c <= 0)       Draw(511, 0.0f, 0.0f, 1024.0f, 768.0f, 0xFFFFFFFF);
-                else if (c <= 10) {
-                    static const i32 kMini[4] = { 492, 805, 806, 807 };
-                    Draw(kMini[c % 4], 0.0f, 0.0f, 1024.0f, 768.0f, 0xFFFFFFFF);
-                }
-                else if (c <= 20) Draw(423, 0.0f, 0.0f, 1024.0f, 768.0f, 0xFFFFFFFF);
-                else if (c <= 30) Draw(386, 0.0f, 0.0f, 1024.0f, 768.0f, 0xFFFFFFFF);
-                else              Draw(391, 0.0f, 0.0f, 1024.0f, 768.0f, 0xFFFFFFFF);
-                break;
-            }
             default:
-                break;
+                break;          // the bed has its own view (below)
         }
     }
+
     // the forced-flashlight closet view (you cannot look away)
-    else if (game.GetFoxyGotYou() && game.GetPosition() == FNaF4Game::P_CLOSET) {
+    if (game.GetFoxyGotYou() && game.GetPosition() == FNaF4Game::P_CLOSET) {
         Draw(422, 0.0f, 0.0f, 1024.0f, 768.0f, 0xFFFFFFFF);
         if (game.IsFredbearCloset()) Draw(266, 0.0f, 0.0f, 1024.0f, 768.0f, 0xFFFFFFFF);
         else {
@@ -331,6 +319,48 @@ void FNaF4Render::RenderBedroom(const FNaF4Game& game, f32 time, f32 pan) {
             const i32 art = (c >= 6) ? 290 : (c >= 4) ? 288 : (c >= 2) ? 286 : 304;
             Draw(art, 0.0f, 0.0f, 1024.0f, 768.0f, 0xFFFFFFFF);
         }
+    }
+
+    // v2.176: the BED VIEW (the dump's g212-239).  Looking at the bed (the
+    // D-pad down) REPLACES the room with the "bed view" object: it is
+    // created when the walk ends (g212) and its animation is set right
+    // after (g213: value 19 = img 497 - the dark bed).  The flashlight
+    // (X) then reveals Freddy: g220 puts the bed back to 497 when the key
+    // is released, g221 sets "viewing bed" := 1 when it is held, and
+    // g231-239 pick the art by the Freddy counter:
+    //     <= 10  -> the "random" pick (492, or 805/806/807 at 1 % each)
+    //     <= 20  -> anim 16 (423,398,451,402,419)
+    //     <= 30  -> anim 14 (386,383,388,384,385)
+    //     >  30  -> anim 12 (391,393,382,389,390)
+    // The multi-frame animations run at the dump's speed 90 (90 ticks per
+    // frame), so one frame every 1.5 s.
+    if (game.GetPosition() == FNaF4Game::P_BED) {
+        Draw(497, 0.0f, 0.0f, 1024.0f, 768.0f, 0xFFFFFFFF);
+        if (game.Peeking()) {
+            static const i32 kAnim16[5] = { 423, 398, 451, 402, 419 };
+            static const i32 kAnim14[5] = { 386, 383, 388, 384, 385 };
+            static const i32 kAnim12[5] = { 391, 393, 382, 389, 390 };
+            const i32 c = game.GetFreddyCounter();
+            const i32 frame = (i32)(game.GetBedAnimT() * 60.0f / 90.0f) % 5;
+            i32 art;
+            if (c > 30)      art = kAnim12[frame];
+            else if (c > 20) art = kAnim14[frame];
+            else if (c > 10) art = kAnim16[frame];
+            else {
+                const i32 r = game.GetBedRandom();
+                art = (r == 1) ? 805 : (r == 2) ? 806 : (r == 3) ? 807 : 492;
+            }
+            Draw(art, 0.0f, 0.0f, 1024.0f, 768.0f, 0xFFFFFFFF);
+        }
+    }
+
+    // v2.176: the control tips (the PC build's text object 149, drawn
+    // with the CONSOLE button names; the D-pad UP hides them)
+    if (game.ShowTips() && m_text) {
+        FaceScope fs(m_text, FontFace::Tahoma);
+        F4DrawText(m_text, 12.0f, 10.0f,  "Close doors- Hold RT", 0xFFFFFFFF);
+        F4DrawText(m_text, 12.0f, 30.0f,  "Use Flashlight- Hold X", 0xFFFFFFFF);
+        F4DrawText(m_text, 12.0f, 50.0f,  "Press D-PAD UP to hide tips.", 0xFFFFFFFF);
     }
 
     // the paranoia black flash (img 99)

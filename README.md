@@ -51,6 +51,30 @@ that game's own dump).
 > deliberate deviation from the dump is labelled as such in the code and in
 > the changelog.
 
+## Status (v2.176)
+
+**Latest changes (v2.175–v2.176, brief):**
+
+- **FNAF4 now uses the console control layout** (the user's Xbox table):
+  left stick = look, **A** = to the doors/closet, **B** = back, **X** =
+  flashlight, **D-pad down** = look at the bed, **RT** = hold the door,
+  **Y** = honk Freddy's nose, left stick = move in the minigames.
+  Freddy's nose is a real action now (the dump's group 457).
+- **Looking at the bed shows the bed** — the dump creates a separate
+  full-screen "bed view" object (the dark frame 497, and Freddy's art
+  with the flashlight), it does not light up the room.
+- **The FNAF4 night chain advanced by one night too few** — after night 1
+  the port replayed the title intro and the night 1 card; now the route is
+  night -> cutscene -> plushtrap -> next card, night 6 -> the ending,
+  night 7 -> the lockbox.
+- **The control hints are an optional overlay** ("mod") with the console
+  button names; the **D-pad up** toggles them.
+- The FNAF4 dump is indexed in `docs/FNAF4_DUMP_REVIEW.md`.
+- Details: CHANGELOG v2.175-v2.176.
+
+
+---
+
 ## Status (v2.162)
 
 **Latest changes (v2.162, brief):**

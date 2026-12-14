@@ -127,6 +127,14 @@ public:
     i32    GetChicaPos()       const { return m_chicaPos; }
     bool   IsFoxyInCloset()    const { return m_foxyIn; }
     i32    GetClosetCounter()  const { return m_closetCounter; } // 0..10
+    bool   ShowTips()          const { return m_tips; }
+    // v2.176: the bed view (the dump's g410/g411/g232-235): the "random"
+    // counter is re-rolled every frame while the player stands in the
+    // centre and picks the Freddy art at the bed (492, or 805/806/807 at
+    // 1 % each); the bed animation's phase (the dump's speed 90 = 90 ticks
+    // per frame).
+    i32    GetBedRandom()      const { return m_bedRandom; }
+    f32    GetBedAnimT()       const { return m_bedAnimT; }
     i32    GetFoxyGotYou()     const { return m_foxyGotYou; }
     bool   IsFredbearCloset()  const { return m_fredbearAI > 0; }
     i32    GetFreddyCounter()  const { return m_freddyCounter; }
@@ -291,6 +299,16 @@ private:
     // closet lane (Foxy or Fredbear)
     bool   m_foxyIn;
     i32    m_closetCounter;                  // 0..10
+    // v2.176: the CONTROL TIPS overlay.  The PC build of FNAF4 ships them
+    // as a text object (objInfo 149: "Close doors- Hold SHIFT / Use
+    // Flashlight- Hold CTRL / Press X to hide tips.").  The port keeps
+    // them as an optional overlay (the user's "mod") with the CONSOLE
+    // button names; the D-pad UP toggles them.
+    bool   m_tips;
+    // v2.176: the bed view's "random" pick (the dump's g410: 1..100 while
+    // the player stands in the centre) and the animation phase.
+    i32    m_bedRandom;
+    f32    m_bedAnimT;
     i32    m_foxyGotYou;                     // forced flashlight flag
     f32    m_foxyRollT;                      // 5 s entry roll
     f32    m_closetTickT;                    // 1 s counter tick
