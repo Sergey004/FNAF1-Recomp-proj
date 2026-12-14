@@ -648,7 +648,7 @@ void FNaF4Game::StartMinigame(i32 game, bool fromExtras) {
 
 void FNaF4Game::TickMinigame(f32 dt, const FNaF4Inputs& in) {
     PtState& pt = m_pt;
-    const bool flash = in.aHeld;                       // the Ctrl key
+    const bool flash = in.xHeld;                       // the console's X
     static const i32 kForkPos[2] = { 2, 3 };           // far left / far right
 
     if (in.bPressed) {
@@ -971,10 +971,9 @@ void FNaF4Game::TickCutscene(f32 dt, const FNaF4Inputs& in) {
     if (!cs.done && cs.stepT >= 0.1f) {
         cs.stepT -= 0.1f;
         f32 nx = cs.px, ny = cs.py;
-        if (in.rightPressed) nx += 25.0f;
-        if (in.leftPressed)  nx -= 25.0f;
-        if (in.downPressed)  ny += 25.0f;
-        if (in.upPressed)    ny -= 25.0f;
+        // v2.175: the console moves in the minigames with the LEFT STICK
+        if (in.lookDir  != 0.0f) nx += in.lookDir  * 25.0f;
+        if (in.lookDirY != 0.0f) ny -= in.lookDirY * 25.0f;
         if (nx < 180.0f) nx = 180.0f;
         if (nx > 1900.0f) nx = 1900.0f;
         if (ny < 200.0f) ny = 200.0f;
@@ -1111,20 +1110,22 @@ void FNaF4Game::TickBedroom(f32 dt, const FNaF4Inputs& in) {
         if (m_foxyGotYou) {
             // the forced flashlight: walking away or sleeping is fatal
             // (g44-46/257)
-            if (in.leftPressed || in.rightPressed || in.upPressed || in.bPressed)
+            if (in.aPressed || in.bPressed || in.downPressed)
                 TriggerJumpscare(642);
-        } else if (in.leftPressed) {
-            if (m_pos == P_CENTER)      { to = P_LEFT;   dir = 45;  walk = true; }
-            else if (m_pos == P_CLOSET) { to = P_CENTER; dir = 45;  walk = true; }
-            else if (m_pos == P_RIGHT)  { to = P_CLOSET; dir = 45;  walk = true; }
-        } else if (in.rightPressed) {
+        // v2.175: the console layout — A walks to the doors/closet (the
+        // chain LEFT <-> CENTER <-> CLOSET <-> RIGHT), B walks back, and
+        // the D-pad DOWN looks at the bed.
+        } else if (in.aPressed) {
             if (m_pos == P_CENTER)      { to = P_CLOSET; dir = 160; walk = true; }
             else if (m_pos == P_CLOSET) { to = P_RIGHT;  dir = 160; walk = true; }
             else if (m_pos == P_LEFT)   { to = P_CENTER; dir = 160; walk = true; }
-        } else if (in.upPressed && m_pos == P_CENTER) {
-            to = P_BED; dir = 57; walk = true;          // to the bed
-        } else if ((in.downPressed || in.bPressed) && m_pos == P_BED) {
-            to = P_CENTER; dir = 57; walk = true;       // out of the bed
+        } else if (in.bPressed) {
+            if (m_pos == P_CENTER)      { to = P_LEFT;   dir = 45;  walk = true; }
+            else if (m_pos == P_CLOSET) { to = P_CENTER; dir = 45;  walk = true; }
+            else if (m_pos == P_RIGHT)  { to = P_CLOSET; dir = 45;  walk = true; }
+            else if (m_pos == P_BED)    { to = P_CENTER; dir = 57;  walk = true; }
+        } else if (in.downPressed && m_pos == P_CENTER) {
+            to = P_BED; dir = 57; walk = true;          // the D-pad down: the bed
         }
         if (walk) {
             m_walkTo = to;
@@ -1135,10 +1136,10 @@ void FNaF4Game::TickBedroom(f32 dt, const FNaF4Inputs& in) {
         }
     }
 
-    // ---- doors (X hold at the doors; creaks per g79-86/193-196) ----
+    // ---- doors (the RT hold at the doors; creaks per g79-86/193-196) ----
     m_prevLeftShut = m_leftShut;  m_prevRightShut = m_rightShut;
-    m_leftShut  = (m_pos == P_LEFT  && in.xHeld && m_walkT <= 0.0f);
-    m_rightShut = (m_pos == P_RIGHT && in.xHeld && m_walkT <= 0.0f);
+    m_leftShut  = (m_pos == P_LEFT  && in.rtHeld && m_walkT <= 0.0f);
+    m_rightShut = (m_pos == P_RIGHT && in.rtHeld && m_walkT <= 0.0f);
     if (m_leftShut && !m_prevLeftShut)
         Sfx((m_miniArt % 2) ? "snd_doorcreak1" : "snd_doorcreak3", false, 7, 100);
     if (!m_leftShut && m_prevLeftShut)
@@ -1148,16 +1149,16 @@ void FNaF4Game::TickBedroom(f32 dt, const FNaF4Inputs& in) {
     if (!m_rightShut && m_prevRightShut)
         Sfx("snd_door2c", false, 7, 100);
 
-    // ---- the flashlight peek (A hold; the click per g129-132) ----
+    // ---- the flashlight peek (the X hold; the click per g129-132) ----
     const bool wasPeeking = m_peeking;
-    m_peeking = (in.aHeld && m_walkT <= 0.0f &&
+    m_peeking = (in.xHeld && m_walkT <= 0.0f &&
                  (m_pos == P_LEFT || m_pos == P_RIGHT || m_pos == P_CLOSET || m_pos == P_BED));
     if (m_peeking && !wasPeeking)
         Sfx("snd_FLASHLIG_7_GEN-HDF11244", false, 10, 100);
 
     // ---- listening (standing at a door holding nothing; g185-192) ----
     m_listening = 0;
-    if (m_walkT <= 0.0f && !m_peeking && !in.xHeld) {
+    if (m_walkT <= 0.0f && !m_peeking && !in.rtHeld) {
         if (m_pos == P_LEFT)  m_listening = 1;
         if (m_pos == P_RIGHT) m_listening = 2;
     }
@@ -1165,6 +1166,12 @@ void FNaF4Game::TickBedroom(f32 dt, const FNaF4Inputs& in) {
               (m_listening == 2 && m_chicaPos  == 1) ? 100 : 0);
     // Chica's kitchen (g306-308): audible through the right-door listen
     ChVol(19, m_listening == 2 ? (m_chicaPos == 0 ? 100 : 40) : 0);
+
+    // ---- Freddy's nose (v2.175): the dump's g457 — clicking the "honk"
+    // object while "viewing bed" == 1 plays the party-favor sample on
+    // channel 30.  On the console that is the Y button.
+    if (in.yPressed && m_walkT <= 0.0f && m_pos == P_BED)
+        Sfx("snd_PartyFavorraspyPart_AC01__3", false, 30, 100);
 
     // ---- the lanes ----
     TickLanes(dt);

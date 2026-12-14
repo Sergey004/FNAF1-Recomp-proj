@@ -64,10 +64,19 @@ void FNaF4Module::Tick(f32 dt) {
 
     // ---- translate the pad ----
     FNaF4Inputs in;
+    // v2.175: the FNAF4 console layout — A moves to the doors/closet, B
+    // moves back, X is the flashlight, RT holds the door, Y honks the
+    // nose, the left stick looks (and moves in the minigames).
     in.aPressed     = m_services.input ? m_services.input->cameraToggle : false;
     in.aHeld        = m_services.input ? m_services.input->aHeld        : false;
-    in.xHeld        = m_services.input ? m_services.input->xHeld        : false;
-    in.bPressed     = m_services.input ? m_services.input->back         : false;
+    in.xHeld        = m_services.input ? m_services.input->xHeld        : false;  // the flashlight
+    in.rtHeld       = m_services.input
+                    ? ((m_services.input->rightDoorAxis > 0.5f) ||
+                       m_services.input->rightDoorToggle) : false;               // hold the door
+    in.yPressed     = m_services.input ? m_services.input->yToggle      : false;  // honk
+    in.bPressed     = m_services.input ? m_services.input->back         : false;  // move back
+    in.lookDir      = m_services.input ? m_services.input->lookDir      : 0.0f;   // the left stick
+    in.lookDirY     = m_services.input ? m_services.input->lookDirY     : 0.0f;
     in.upPressed    = m_services.input ? m_services.input->cameraUp     : false;
     in.downPressed  = m_services.input ? m_services.input->cameraDown   : false;
     in.leftPressed  = m_services.input ? m_services.input->cameraLeft   : false;

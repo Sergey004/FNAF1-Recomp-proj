@@ -3,6 +3,29 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.175 — FNAF4: the console control layout and the dump index
+
+- **The FNAF4 controls now follow the console layout** (the user's table):
+  look left/right = the **left stick**, move to the doors/closet = **A**,
+  move back = **B**, the **flashlight = X**, look at the bed = **D-pad
+  down**, **hold the door = RT**, **honk Freddy's nose = Y**, and the
+  left stick moves in the minigames. Before this the port used A for the
+  flashlight, X for the door hold and the D-pad for walking, and the
+  stick was unused.
+- **Freddy's nose is now a real action**: the dump's group 457 — clicking
+  the "honk" object while "viewing bed" is 1 plays
+  `PartyFavorraspyPart_AC01__3` on channel 30. On the console that is the
+  Y button at the bed.
+- **The FNAF4 dump is indexed** in the new `docs/FNAF4_DUMP_REVIEW.md`:
+  the 19 frames and their groups (the office "level" 1300x768 with 480
+  groups, the 5120x3840 house cutscenes, the extras, the six minigame
+  screens), the control mapping with the adaptation note (the dump is the
+  PC build with a mouse), a per-frame art sweep and the list of
+  deviations.
+- The FNAF4 art sweep leaves: the extras' sub-elements (the house map,
+  "mad freddy", "insta-foxy"), the office's walk/peek/dark animations and
+  the cutscenes' pieces — the visible gaps to close next.
+
 ## v2.174 — the dump's operator codes decoded: three FNAF2 rules were misread
 
 - **Operator 4 in the dumps is "-" and operator 6 is "*"** (and the

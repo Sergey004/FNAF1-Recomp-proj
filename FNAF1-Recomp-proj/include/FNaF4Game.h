@@ -24,17 +24,28 @@
 
 namespace fnaf {
 
+// v2.175: the FNAF4 controls follow the CONSOLE layout (the user's
+// table): look left/right = the left stick, move to the doors/closet = A,
+// move back = B, the flashlight = X, look at the bed = D-pad down, hold
+// the door = RT, honk Freddy's nose = Y, move in the minigames = the left
+// stick.  The dump itself is the PC build (the keyboard/mouse), so the
+// console mapping is an adaptation — documented as such.
 struct FNaF4Inputs {         // translated from GameInput by the module
-    bool aPressed;           // confirm (edge, title)
-    bool aHeld;              // flashlight / peek hold
-    bool xHeld;              // door-shut hold (at the doors)
-    bool bPressed;           // get up (edge)
+    bool aPressed;           // confirm (edge, title) / "move to the doors"
+    bool aHeld;              // the title's hold
+    bool xHeld;              // v2.175: the FLASHLIGHT (the peek hold)
+    bool rtHeld;             // v2.175: hold the door shut
+    bool yPressed;           // v2.175: honk Freddy's nose
+    bool bPressed;           // "move back" (edge) / get up
     bool upPressed, downPressed, leftPressed, rightPressed;
-    f32  lookDir;            // spare (the bedroom pans per position)
+    f32  lookDir;            // the left stick X: look left/right
+    f32  lookDirY;           // the left stick Y: up/down
 
-    FNaF4Inputs() : aPressed(false), aHeld(false), xHeld(false), bPressed(false),
+    FNaF4Inputs() : aPressed(false), aHeld(false), xHeld(false), rtHeld(false),
+                    yPressed(false), bPressed(false),
                     upPressed(false), downPressed(false),
-                    leftPressed(false), rightPressed(false), lookDir(0.0f) {}
+                    leftPressed(false), rightPressed(false),
+                    lookDir(0.0f), lookDirY(0.0f) {}
 };
 
 // Audio hooks the module fills (all optional). Volumes are 0..100
