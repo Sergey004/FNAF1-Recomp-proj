@@ -3,6 +3,26 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.177 — FNAF4: the cutscene's actors and the exact dialogue
+
+- **The cutscenes were missing their actors.** The house was already drawn
+  from the dump (the generated tile list), but the scene's cast — the kids,
+  the doors, the tears, the bullies, Foxy's scare — was not: the port drew
+  only the player, a gray placeholder and the talk box. The generated list
+  now carries the frame's Active objects with their dump positions and the
+  visibility rules of the event groups (the boy and the scare in the
+  scenes 1/3, the cry, the bullies carrying the boy at the line 61, the
+  kid stuck at the line 67).
+- **The dialogue is the dump's text verbatim** — it is generated from the
+  frame-12 events (`act #88` = the line, `act #83` = the speaker color)
+  together with the dump's "text" counter per line (the actor rules use
+  it). The old hand-written script was a reconstruction with a few
+  truncated lines; now the generator (`tools/gen_f4cut.py`) emits it.
+- **The scene scares work**: walking onto the "fox trigger" (the scene 1)
+  or the "fox trigger 2" (the scene 3) plays the short scream, shows the
+  scare sprite and the cry, hides the boy and ends the scene — the dump's
+  g100/g101/g74.
+
 ## v2.176 — FNAF4: the bed view is its own screen (the dump's g212-239)
 
 - **Looking at the bed now shows the bed, not the room.** The dump creates

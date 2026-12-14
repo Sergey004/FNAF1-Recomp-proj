@@ -198,12 +198,20 @@ public:
         f32  doneT;         // the 1 s exit beat
         i32  line;          // the line index within the scene
         i32  curLine;       // the kCsScript row (the renderer reads it)
+        i32  lineIdx;       // the dump's "text" counter of the current line
         i32  lineCount;     // the scene's line count
         f32  lineT;         // the per-line beat
+        // v2.177: the scene's scare (the dump's g100/g101): the player
+        // reaches the "fox trigger" (the scene 1) or the "fox trigger 2"
+        // (the scene 3) -> the scare sprite + the cry, and the scene ends
+        // (g74 sets the "end" counter).
+        i32  scare;         // 0 none, 1 the fox, 2 the bully
+        bool cry;           // the "cry" sprite (after the scare)
         void Clear() {
             scene = 0; px = 2560.0f; py = 1920.0f; camX = 2048.0f; camY = 1536.0f;
             stepT = 0.0f; textT = 0.0f; done = false; doneT = 0.0f;
-            line = 0; curLine = 0; lineCount = 0; lineT = 0.0f;
+            line = 0; curLine = 0; lineIdx = 0; lineCount = 0; lineT = 0.0f;
+            scare = 0; cry = false;
         }
         CutsceneState() { Clear(); }
     };

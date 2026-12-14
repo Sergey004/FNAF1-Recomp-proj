@@ -147,6 +147,133 @@ static const F4CutInst kF4CutWorld[] = {
 };
 static const int kF4CutWorldCount = 119;
 
+// the scene's ACTORS (the Active objects of the frame): the kids,
+// the doors, the tears, the bullies, Foxy's scare.  "sc" is the
+// scene bitmask (bit0=scene 0, bit1=1, bit2=2, bit3=3, bit4=5;
+// 0xFF = every scene) and "ev" the event id the renderer resolves:
+// 0 = always, 1 = the boy, 2 = the fox scare, 3 = the bully,
+// 4 = the cry, 5 = the cry 3, 6 = the bullies carry, 7 = the kid stuck.
+struct F4CutActor {
+    unsigned short img;
+    short x, y;
+    unsigned short w, h;
+    unsigned char  sc;
+    unsigned char  ev;
+};
+
+static const F4CutActor kF4CutActors[] = {
+    { 996, 3140, 880, 120, 126, 0xFF, 0 },
+    { 1083, -811, -79, 812, 158, 0xFF, 0 },
+    { 1107, -4, -4, 8, 8, 0xFF, 0 },
+    { 1128, 3280, 3320, 324, 424, 0xFF, 0 },
+    { 1130, 3020, 3320, 324, 424, 0xFF, 0 },
+    { 1132, 2553, 3726, 934, 15, 0xFF, 0 },
+    { 1163, 2456, 3288, 170, 95, 0x10, 7 },
+    { 179, 4375, 3283, 400, 457, 0xFF, 0 },
+    { 1169, 2120, 1300, 121, 132, 0xFF, 0 },
+    { 1121, 4340, 1020, 150, 200, 0xFF, 0 },
+    { 1123, 3309, 1146, 150, 200, 0xFF, 0 },
+    { 281, 1194, 157, 201, 190, 0x02, 2 },
+    { 1112, 1160, 113, 228, 266, 0xFF, 0 },
+    { 1106, 2446, 760, 280, 32, 0xFF, 0 },
+    { 1057, 2100, 3205, 324, 424, 0xFF, 0 },
+    { 1028, 1792, 979, 60, 60, 0xFF, 0 },
+    { 1028, 4131, 1261, 60, 60, 0xFF, 0 },
+    { 996, 2360, 20, 120, 126, 0xFF, 0 },
+    { 996, 1520, 200, 120, 126, 0xFF, 0 },
+    { 996, 3060, 420, 120, 126, 0xFF, 0 },
+    { 996, 2360, 1940, 120, 126, 0xFF, 0 },
+    { 1034, 4720, 2020, 226, 32, 0xFF, 0 },
+    { 1054, 2300, 3206, 324, 424, 0xFF, 0 },
+    { 1143, 3340, 2600, 194, 175, 0xFF, 0 },
+    { 1146, 3400, 2880, 196, 191, 0xFF, 0 },
+    { 310, 3260, 2780, 137, 149, 0xFF, 0 },
+    { 1147, 3460, 2460, 140, 153, 0xFF, 0 },
+    { 1149, 3580, 2620, 140, 153, 0xFF, 0 },
+    { 1059, 2500, 3080, 128, 145, 0xFF, 0 },
+    { 1061, 2628, 3080, 128, 145, 0xFF, 0 },
+    { 1063, 2756, 3080, 128, 145, 0xFF, 0 },
+    { 1064, 2884, 3080, 128, 145, 0xFF, 0 },
+    { 1029, 4553, 2636, 120, 126, 0xFF, 0 },
+    { 1106, 2386, -280, 280, 32, 0xFF, 0 },
+    { 1107, 2336, 616, 8, 8, 0xFF, 0 },
+    { 1108, 2354, 990, 131, 77, 0x0A, 4 },
+    { 1108, 4680, 3676, 131, 77, 0xFF, 0 },
+    { 1108, 3920, 3000, 131, 77, 0x08, 5 },
+    { 187, 2711, 983, 210, 165, 0x08, 3 },
+    { 995, 2700, 880, 230, 360, 0xFF, 0 },
+    { 996, 2760, 920, 120, 126, 0xFF, 0 },
+    { 1120, 4260, 480, 130, 162, 0xFF, 0 },
+    { 1126, 4820, 1680, 183, 171, 0xFF, 0 },
+    { 1138, 3956, 2940, 89, 138, 0xFF, 0 },
+    { 1144, 3620, 2420, 174, 189, 0xFF, 0 },
+    { 1150, 3720, 2620, 142, 154, 0xFF, 0 },
+    { 1148, 3600, 2856, 278, 213, 0xFF, 0 },
+    { 170, 4283, 3458, 475, 289, 0x10, 6 },
+    { 1159, 4360, 3480, 150, 200, 0x10, 6 },
+    { 184, 2527, 3450, 500, 300, 0x10, 7 },
+    { 1124, 2060, 1760, 188, 250, 0xFF, 0 },
+    { 801, 520, -60, 124, 21, 0xFF, 0 },
+    { 1067, 368, 348, 370, 21, 0xFF, 0 },
+};
+static const int kF4CutActorCount = 53;
+
+// the dialogue: the frame-12 events carry the literal lines
+// (act #88) with the speaker color (act #83).  "idx" is the dump's
+// "text" counter value of the line (the actor rules use it).
+struct F4CsLine {
+    int          scene;
+    int          idx;
+    const char*  text;
+    unsigned int  color;
+};
+
+static const F4CsLine kF4CsScript[] = {
+    { 0, 1, "What did he do this time?", 0xFF57FFFFu },
+    { 0, 2, "He locked you in your room again.", 0xFF57FFFFu },
+    { 0, 3, "Don't be scared. I am here with you.", 0xFF57FFFFu },
+    { 0, 5, "Tomorrow is another day.", 0xFF57FFFFu },
+    { 1, 7, "You know he is hiding again.", 0xFF57FFFFu },
+    { 1, 9, "He won't stop until you find him.", 0xFF57FFFFu },
+    { 1, 11, "Over there.", 0xFF57FFFFu },
+    { 1, 13, "He left without you.", 0xFF57FFFFu },
+    { 1, 14, "He knows that you hate it here.", 0xFF57FFFFu },
+    { 1, 15, "You are right beside the exit. If you run, you can make it.", 0xFF57FFFFu },
+    { 1, 17, "Hurry, run toward the exit.", 0xFF57FFFFu },
+    { 1, 19, "Be careful.", 0xFF57FFFFu },
+    { 2, 21, "Where is your plush toy? Mine is Spring Bonnie.", 0xFFA0FFC0u },
+    { 2, 22, "My Daddy says I have to be careful with him or I will pinch my finger.", 0xFFA0FFC0u },
+    { 2, 23, "He is a finger trap, he says.", 0xFFA0FFC0u },
+    { 2, 25, "Why are you crying? Don't you like my toy collection?", 0xFFA0C0FFu },
+    { 2, 27, "Aren't you the kid who always hides under the table and cries?", 0xFFA0FFC0u },
+    { 2, 28, "Hahaha! No one else is scared! Why are you? Stop being such a baby!", 0xFFA0FFC0u },
+    { 2, 30, "Are you going to the party? Everyone is going to the party.", 0xFFFFA0FFu },
+    { 2, 31, "Oh wait, you have to go! It's YOUR birthday! Haha!", 0xFFFFA0FFu },
+    { 2, 33, "You'd better watch out! I hear they come to life at night.", 0xFFA0FFFFu },
+    { 2, 34, "And if you die, they hide your body and never tell anyone.", 0xFFA0FFFFu },
+    { 2, 35, "Why do you look so worried? See you at the party! Ha ha ha!", 0xFFA0FFFFu },
+    { 3, 38, "NO! Don't you remember what you saw? The exit is the other way! Hurry and leave.", 0xFF57FFFFu },
+    { 3, 40, "It's too late. Hurry the other way and find someone who will help! You know what will happen if he catches you!", 0xFF57FFFFu },
+    { 3, 42, "You can find help if you can get past them. You have to be strong.", 0xFF57FFFFu },
+    { 3, 44, "He hates you.", 0xFF57FFFFu },
+    { 3, 46, "You have to get up.", 0xFF57FFFFu },
+    { 3, 48, "You can get out this time, but you have to hurry.", 0xFF57FFFFu },
+    { 3, 50, "Please let me out.", 0xFFFFFFFFu },
+    { 3, 52, "PLEASE!", 0xFFFFFFFFu },
+    { 3, 54, "...please let me out....", 0xFFFFFFFFu },
+    { 5, 56, "Wow, your brother is kind of a baby isn't he?", 0xFFFFC057u },
+    { 5, 57, "It's hilarious.", 0xFF787878u },
+    { 5, 58, "Why don't we help him get a closer look! He will love it!", 0xFF787878u },
+    { 5, 59, "No! Please!", 0xFFFFFFFFu },
+    { 5, 60, "Come on guys, let's give this little man a lift. He wants to get up close and personal!", 0xFF787878u },
+    { 5, 62, "No! I don't want to go!", 0xFFFFFFFFu },
+    { 5, 63, "You heard the little man! He wants to get even closer! Ha ha ha!", 0xFF787878u },
+    { 5, 65, "Hey guys, I think the little man said he wants to give Fredbear a big kiss!", 0xFF787878u },
+    { 5, 66, "On THREE! One.... two.....", 0xFF787878u },
+    { 5, 68, "These are my friends.", 0xFFFFFFFFu },
+};
+static const int kF4CsScriptCount = 42;
+
 } // namespace fnaf
 
 #endif // FNAF4_CUTSCENES_H

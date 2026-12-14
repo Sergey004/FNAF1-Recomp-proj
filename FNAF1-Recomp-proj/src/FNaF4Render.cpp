@@ -614,8 +614,40 @@ void FNaF4Render::RenderCutscene(const FNaF4Game& game) {
         const F4CutInst& in = kF4CutWorld[i];
         Draw(in.img, ox + (f32)in.x, oy + (f32)in.y, (f32)in.w, (f32)in.h, 0xFFFFFFFF);
     }
+    // v2.177: the scene's ACTORS (the generated list: the kids, the doors,
+    // the tears, the bullies, Foxy's scare).  Their visibility comes from
+    // the dump: the scene mask (the bit of the current scene) and the
+    // event id (the scare, the cry, the line-based appearances).
+    {
+        static const unsigned char kSceneBit[6] = { 0x01, 0x02, 0x04, 0x08, 0x10, 0x10 };
+        const int sc = (cs.scene >= 0 && cs.scene <= 5) ? cs.scene : 0;
+        const unsigned char bit = kSceneBit[sc];
+        for (int i = 0; i < kF4CutActorCount; ++i) {
+            const F4CutActor& a = kF4CutActors[i];
+            if (a.sc != 0xFF && !(a.sc & bit)) continue;
+            bool show = true;
+            switch (a.ev) {
+                case 1: show = (cs.scare == 0); break;            // the boy (until the scare)
+                case 2: show = (cs.scare == 1); break;            // the fox scare
+                case 3: show = (cs.scare == 2); break;            // the bully
+                case 4: show = cs.cry; break;                     // the cry
+                case 5: show = (cs.lineIdx >= 54); break;         // the cry 3
+                case 6: show = (cs.lineIdx >= 61); break;         // the bullies carry
+                case 7: show = (cs.lineIdx >= 67); break;         // the kid stuck
+                default: break;
+            }
+            if (!show) continue;
+            Draw(a.img, ox + (f32)a.x, oy + (f32)a.y, (f32)a.w, (f32)a.h, 0xFFFFFFFF);
+        }
+    }
     Draw(980, ox + cs.px - 31.0f, oy + cs.py - 31.0f, 62.0f, 62.0f, 0xFFFFFFFF);
-    Draw(983, ox + cs.px - 51.0f, oy + cs.py + 20.0f, 102.0f, 120.0f, 0xFF909090);
+    // the player's sprite (the dump's "boy" object, 84x155): the dump moves
+    // it onto the "screen follow" (the camera's centre) — the layout puts
+    // it at (2420,1120) against the screen follow's (2560,1152), so the
+    // offset from the camera is (-140,-32).  It appears with the "view
+    // who" counter (g60: the scenes 1 and 3) and hides at the scare (g74).
+    if ((cs.scene == 1 || cs.scene == 3) && cs.scare == 0)
+        Draw(983, ox + cs.px - 140.0f, oy + cs.py - 32.0f, 84.0f, 155.0f, 0xFFFFFFFF);
     // the WASD hint (img 311) rides above the player per the dump instance
     Draw(311, ox + cs.px - 55.0f, oy + cs.py - 120.0f, 110.0f, 46.0f, 0xFFFFFFFF);
     // v2.67: the debug "N am" corner clock is gone — the cutscene frame
