@@ -103,6 +103,7 @@ void FNaF3Game::RequestScreen(i32 target, i32 pendingNight) {
         return;                          // the switch happens at the end
     }
     m_screen = (Screen)target;           // hard cut
+    m_cardT = 0.0f;                      // every frame starts a fresh clock
     // v2.170: the dump's title frame-start (g78) clears the global
     // "extras game?" counter.
     if (target == (i32)SCR_TITLE) m_extrasGame = false;
@@ -416,6 +417,7 @@ void FNaF3Game::Tick(f32 dt, const FNaF3Inputs& in) {
             const i32 night = m_pendingNight;
             m_pendingNight = -1;
             m_screen = (Screen)done;
+            m_cardT = 0.0f;              // do not carry the fade-out clock over
             if (night > 0) {
                 m_night = night;
                 InitNightState();
@@ -960,8 +962,10 @@ void FNaF3Game::ExecuteAction(i32 act) {
 }
 
 void FNaF3Game::EnterVent(i32 vent) {
-    // g469-478: sealed -> bounce back with the quiet crawl, open -> resolve
-    const bool sealed = (m_sealedVent == vent);
+    // g469-478: the dump stores camera ids 11..15 in "what vent is closed";
+    // the port's movement graph uses separate room ids R3_V11..R3_V15.
+    const i32 ventCam = vent - R3_V11 + 11;
+    const bool sealed = (m_sealedVent == ventCam);
     m_playEffect = sealed ? (1 + rand() % 2) : (3 + rand() % 2);
     switch (m_playEffect) {
         case 1: Sfx("snd_vent_quiet1",  false, 7, 100); break;
@@ -1524,7 +1528,10 @@ void FNaF3Game::TickLoad(f32 dt) {
 // ---- next day (frame 5, slot 4): the night advance + INI writes ----
 
 void FNaF3Game::WriteNightProgress() {
-    // g1: night number += 1; the INI keys (level = the new night)
+    // g1: cutscene := night number - 1, THEN night number += 1. The load
+    // frame adds one to cutscene, so the coming retro scene is the night
+    // just completed (and cannot drift when continuing an imported save).
+    m_cine = m_night - 1;
     m_night += 1;
     m_lastNight = m_night > 6 ? 6 : m_night;
     m_saveDirty = true;

@@ -51,6 +51,24 @@ that game's own dump).
 > deliberate deviation from the dump is labelled as such in the code and in
 > the changelog.
 
+## Status (v2.180)
+
+**Latest changes (v2.180, brief):**
+
+- **FNAF3 vent sealing works**: the dump's camera ids 11–15 are now mapped
+  correctly to the port's internal vent rooms, so a sealed vent bounces
+  Springtrap back instead of letting him through.
+- **The between-night retro scenes run 1→2→3→4→5**. The dump's
+  `cutscene = night number - 1` assignment is restored, and frame timers no
+  longer leak across fade transitions; scene 5 reaches the suit finale and
+  the bad ending.
+- The full offline playthrough regression passes: F2, F3, F4, SL, SL Resume
+  and FNaF World — **0 failures**.
+- Details: `CHANGELOG.en.md` v2.180 and `docs/FNAF3_DUMP_REVIEW.md`.
+
+
+---
+
 ## Status (v2.176)
 
 **Latest changes (v2.175–v2.176, brief):**

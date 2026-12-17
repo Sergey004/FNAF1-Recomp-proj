@@ -3,6 +3,28 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.180 — FNAF3: working vent seals and the complete scene chain
+
+- **Sealing a vent now really stops Springtrap.** The dump stores camera ids
+  11–15 in "what vent is closed", while the port's movement graph uses
+  separate room ids `R3_V11..R3_V15` (31–35). `EnterVent` compared values
+  from different id spaces, so no seal ever matched. It now translates the
+  movement room back to its camera id; sealed vents bounce Springtrap back
+  exactly as in dump g469-478. The camera selector and seal counters remain
+  11–15, as in the original.
+- **The between-night scenes no longer repeat or skip.** `next day` g1 sets
+  `cutscene := night number - 1` before incrementing the night, and `load`
+  g2 adds one. The port omitted the assignment; worse, a fade-out left about
+  0.9 s on `m_cardT` when the next frame started, so the one-time `load`
+  increment never ran. The resulting sequence was 1, 1, 2, 3, 4, 4… instead
+  of 1–5. Every screen switch now starts a fresh card clock, the dump's scene
+  assignment is restored, and scene 5 reaches the suit finale and `ENDBAD`.
+- **The offline strategy seals the vent reachable from Springtrap's current
+  room before his next action**, using the dump's room/camera pairs
+  9/7/5/10/2 -> CAM 11/12/13/14/15. `beat f3` completes nights 1–5, all five
+  retro scenes and the bad ending. The full `beat all` regression also
+  passes: F2, F3, F4, SL, SL Resume and FNaF World — 0 failures.
+
 ## v2.179 — FNaF World: New Game actually spawns, and the beat test passes
 
 - **New Game left Freddy at (0,0) on the map edge.** The file setup marked
