@@ -3,6 +3,37 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.178 — FNAF4: the real Foxy/Fredbear lanes, and Continue fixed
+
+- **Foxy now walks through the house instead of spawning in the closet.**
+  The dump's g112-148: a 5 s AI roll arms the move, a per-second die picks
+  center/left/right, halls are entered only unwatched, and the closet only
+  from the opposite door. Flashing his own hall sends him back to the
+  living-room center. His stage grows only on a successful 5 s roll while
+  unwatched (the old port added it every second) and drains once a second
+  while watched. The hall art uses the dump's nine-frame anim 18.
+- **Fredbear no longer uses Foxy's invented stage-3 flash kill.** The
+  dump's own counters are implemented: 3 s watched in the closet makes him
+  leave, 2 s watched on the bed makes him leave, the 30 s/20 s move timer
+  (4 moves on night 5, 2 on night 6+), the alterable[6] timer whose >=10 s
+  bed/closet stay makes a center return fatal, and the 15 s forced turn.
+  Bed art 267 and closet art 266 are used where the dump uses them.
+- **Continue was routed to the wrong frame.** The dump's title uses Next
+  frame = what night for Continue and 6th Night; only New Game enters the
+  cutscenes. The old port replayed the saved scene and looped after night
+  5. Continue now goes straight to the current night card. All six nights
+  and the ending pass the offline beat test.
+- **Loose save import now covers every night module** (`freddy`,
+  `freddy2`, `freddy3`, `fn4`, `sl`), from the game root and `save\`.
+  Previously only FNAF1 imported, so a completed save next to the game
+  could not unlock Custom Night elsewhere. Files are validated by section
+  and night number and removed after a successful import.
+- **The bed animation speed was corrected**: dump speed 90 is 54 fps, not
+  90 ticks per frame.
+- FNAF1's DXT check: the offline harness rendered every test frame and
+  compared all 605 pak textures against the dump PNGs; `verify_pak.py`
+  passes.
+
 ## v2.177 — FNAF4: the cutscene's actors and the exact dialogue
 
 - **The cutscenes were missing their actors.** The house was already drawn

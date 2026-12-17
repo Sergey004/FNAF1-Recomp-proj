@@ -93,6 +93,17 @@ public:
         P_BED    = 4     // 43
     };
 
+    // v2.178: Foxy's lane through the house (the dump's g112-146).
+    enum FoxyLocation {
+        FX_ROOM_CENTER = 0,   // living room center
+        FX_ROOM_LEFT   = 1,   // living room left
+        FX_ROOM_RIGHT  = 2,   // living room right
+        FX_HALL_LEFT   = 3,   // left hall far
+        FX_HALL_RIGHT  = 4,   // right hall far
+        FX_CLOSET      = 5,   // in closet
+        FX_BED         = 6    // on bed (Fredbear only)
+    };
+
     FNaF4Game();
 
     void ResetToTitle();
@@ -126,6 +137,7 @@ public:
     i32    GetBonniePos()      const { return m_bonniePos; }
     i32    GetChicaPos()       const { return m_chicaPos; }
     bool   IsFoxyInCloset()    const { return m_foxyIn; }
+    i32    GetFoxyLocation()   const { return m_foxyLoc; }   // FoxyLocation
     i32    GetClosetCounter()  const { return m_closetCounter; } // 0..10
     bool   ShowTips()          const { return m_tips; }
     // v2.176: the bed view (the dump's g410/g411/g232-235): the "random"
@@ -256,6 +268,8 @@ private:
     void ApplyNightAI();                    // the per-night/hour AI tables
     void TickLanes(f32 dt);
     void TickFoxy(f32 dt, bool viewingCloset);
+    void TickFredbear(f32 dt, bool viewingCloset);
+    void FoxyEnterCloset(i32 stage);
     void TickFreddy(f32 dt, bool viewingBed);
     void TickParanoia(f32 dt);
     void TriggerJumpscare(i32 overlayImg);  // scream2 + gameover flow
@@ -306,6 +320,10 @@ private:
 
     // closet lane (Foxy or Fredbear)
     bool   m_foxyIn;
+    i32    m_foxyLoc;                        // FoxyLocation
+    bool   m_foxyMove;                       // the successful 5 s AI roll
+    i32    m_foxyDice;                       // the per-second 1..10 roll
+    f32    m_foxySecondT;                    // the per-second roll timer
     i32    m_closetCounter;                  // 0..10
     // v2.176: the CONTROL TIPS overlay.  The PC build of FNAF4 ships them
     // as a text object (objInfo 149: "Close doors- Hold SHIFT / Use
@@ -319,8 +337,16 @@ private:
     f32    m_bedAnimT;
     i32    m_foxyGotYou;                     // forced flashlight flag
     f32    m_foxyRollT;                      // 5 s entry roll
+    f32    m_instaFoxyT;                     // the 10 s insta-foxy timer
     f32    m_closetTickT;                    // 1 s counter tick
     f32    m_fredbearSndT;                   // bite/scare cooldown
+    // v2.178: Fredbear's own counters (the dump's g346-401)
+    i32    m_prevFredbearAI;                 // activation edge for ApplyNightAI
+    i32    m_fredbearAlt18;                  // night 5: 4, night 6+: 2 moves
+    f32    m_fredbearMoveT;                  // 30 s (20 s on the shadow nights)
+    f32    m_fredbearNearT;                  // alterable[6]: time on bed/in closet
+    f32    m_fredbearBedT;                   // alterable[14]: forced-turn timer
+    f32    m_fredbearBedWatchT;              // alterable[7]: watched-bed timer
 
     // bed lane
     i32    m_freddyCounter;

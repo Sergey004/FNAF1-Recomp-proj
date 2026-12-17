@@ -167,14 +167,25 @@ void FNaF4Game::InitNightState() {
     m_bonnieVisitT = m_chicaVisitT = 0.0f;
 
     m_foxyIn = false;
+    m_foxyLoc = FX_ROOM_CENTER;
+    m_foxyMove = false;
+    m_foxyDice = 1;
+    m_foxySecondT = 0.0f;
     m_closetCounter = 0;
     m_tips = true;               // v2.176: the control-tips overlay
     m_bedRandom = 4;             // v2.176: the dump's g411 start value
     m_bedAnimT = 0.0f;
     m_foxyGotYou = 0;
     m_foxyRollT = 0.0f;
+    m_instaFoxyT = 0.0f;
     m_closetTickT = 0.0f;
     m_fredbearSndT = 0.0f;
+    m_prevFredbearAI = 0;
+    m_fredbearAlt18 = 0;
+    m_fredbearMoveT = 0.0f;
+    m_fredbearNearT = 0.0f;
+    m_fredbearBedT = 0.0f;
+    m_fredbearBedWatchT = 0.0f;
     // the cheat toggles pre-arm the night where the dump would (Extras):
     // blind = start with the flashlight dark, mad_freddy = Freddy already
     // warm, insta_foxy = Foxy in the closet from 12 AM, all_nightmare =
@@ -272,7 +283,35 @@ void FNaF4Game::ApplyNightAI() {
         m_shadow = 2;
     }
     if (m_night < 5 && !m_allNightmare) m_fredbearAI = 0;
-    if (m_fredbearAI > 0) m_freddyCounter = 0;   // g433
+    if (m_fredbearAI > 0) {
+        m_freddyCounter = 0;                       // g433
+        // v2.178: Fredbear is a DIFFERENT object from Foxy.  When he takes
+        // over, the shared lane starts in the living-room centre instead of
+        // inheriting Foxy's closet/stage.  Night 5 gets four moves (g444),
+        // night 6+ gets two (g445/g446).
+        if (m_prevFredbearAI == 0) {
+            m_foxyIn = false;
+            m_foxyLoc = FX_ROOM_CENTER;
+            m_foxyMove = false;
+            m_foxyGotYou = 0;
+            m_closetCounter = 0;
+            m_foxyRollT = 0.0f;
+            m_fredbearAlt18 = (m_night == 5) ? 4 : 2;
+            m_fredbearMoveT = 0.0f;
+            m_fredbearNearT = 0.0f;
+            m_fredbearBedT = 0.0f;
+            m_fredbearBedWatchT = 0.0f;
+        }
+    } else if (m_prevFredbearAI > 0) {
+        // back to Foxy's own lane (night 6 before 4 AM)
+        m_foxyIn = false;
+        m_foxyLoc = FX_ROOM_CENTER;
+        m_foxyMove = false;
+        m_foxyGotYou = 0;
+        m_closetCounter = 0;
+        m_foxyRollT = 0.0f;
+    }
+    m_prevFredbearAI = m_fredbearAI;
 }
 
 void FNaF4Game::TriggerJumpscare(i32 overlayImg) {
@@ -337,9 +376,9 @@ void FNaF4Game::Tick(f32 dt, const FNaF4Inputs& in) {
 
         case SCR_TITLE:
             // 4 dump rows (new game / continue / 6th night / extras).
-            // g34/g43: the play rows enter the CUTSCENES frame (the intro
-            // scene 0 from new game, the scene = the night from continue);
-            // g47/g55: the extras row -> V9 = slot 9 = extras.
+            // g34/g43: New Game enters the CUTSCENES frame (the intro
+            // scene 0); Continue (g44/g35) and 6th Night (g45/g36) use
+            // "Next frame" = the what-night card; g47/g55: extras -> V9.
             if (in.upPressed)    m_optionSelected = (m_optionSelected + 3) % 4;
             if (in.downPressed)  m_optionSelected = (m_optionSelected + 1) % 4;
             if (in.aPressed) {
@@ -353,11 +392,12 @@ void FNaF4Game::Tick(f32 dt, const FNaF4Inputs& in) {
                         Sfx("snd_Deep_Ambience_With_Sc", true, 1, 15);
                         break;
                     case 1:                                 // continue
-                        m_cut.Clear();
-                        m_cut.scene = m_scene;
-                        RequestScreen(SCR_CUTSCENE);
-                        m_cardT = 0.0f;
-                        Sfx("snd_Deep_Ambience_With_Sc", true, 1, 15);
+                        // v2.178: the dump's g44/g35 is "Next frame" =
+                        // the what-night card, NOT the Cutscenes frame.
+                        // Only New Game (g34/g43) enters the cutscenes.
+                        // The old port replayed the saved scene here, so
+                        // after the night-5 finale Continue looped forever.
+                        GoWhatNight(m_night < 1 ? 1 : (m_night > 8 ? 8 : m_night));
                         break;
                     case 2:                                 // night 6 (beat5)
                         if (m_beat5) { m_shadow = 0; GoWhatNight(6); }
@@ -1107,7 +1147,17 @@ void FNaF4Game::TickBedroom(f32 dt, const FNaF4Inputs& in) {
     // ---- walking (collapsed to the 5-position graph) ----
     if (m_walkT > 0.0f) {
         m_walkT -= dt;
-        if (m_walkT <= 0.0f) { m_walkT = 0.0f; m_pos = m_walkTo; }
+        if (m_walkT <= 0.0f) {
+            m_walkT = 0.0f;
+            m_pos = m_walkTo;
+            // v2.178: g370/g372 — returning to the centre after Fredbear
+            // has spent 10+ seconds on the bed/in the closet triggers his
+            // scare.  Below ten the "fredcheck" flag simply clears.  The
+            // repels in TickFredbear keep this avoidable, unlike the old
+            // invented stage-3 flash kill.
+            if (m_pos == P_CENTER && m_fredbearAI > 0 && m_fredbearNearT >= 10.0f)
+                TriggerJumpscare(358);
+        }
     } else {
         bool walk = false;
         Pos to = m_pos;
@@ -1318,44 +1368,147 @@ void FNaF4Game::TickLanes(f32 dt) {
 // the closet lane (g92-148, 255-258; Fredbear per g97/111/433/444)
 // ------------------------------------------------------------
 
+void FNaF4Game::FoxyEnterCloset(i32 stage) {
+    // g133/g134/g146: entering the closet starts a fresh stage (3..7),
+    // plays the run-and-enter sound and leaves the 5 s move flag clear.
+    m_foxyIn = true;
+    m_foxyLoc = FX_CLOSET;
+    m_closetCounter = stage;
+    m_foxyMove = false;
+    Sfx("snd_runandenter", false, 5, 100);
+}
+
 void FNaF4Game::TickFoxy(f32 dt, bool viewingCloset) {
     if (m_gameover) return;
 
-    // the entry roll (g119): every 5 s, Random(10)+1 <= AI; Fredbear takes
-    // the lane when his AI is up (g111/444)
-    if (!m_foxyIn) {
-        const i32 ai = m_fredbearAI > 0 ? m_fredbearAI : m_foxyAI;
-        if (ai > 0) {
-            m_foxyRollT += dt;
-            if (m_foxyRollT >= 5.0f) {
-                m_foxyRollT = 0.0f;
-                if ((rand() % 10) + 1 <= ai) {
-                    m_foxyIn = true;
-                    m_closetCounter = 3 + rand() % 5;      // g146
-                    Sfx("snd_foxyrun1", false, 5, 100);
-                    Sfx("snd_runandenter", false, 5, 100);
-                }
-            }
-        }
+    // v2.178: Fredbear has his own counters and does NOT use Foxy's
+    // stage-3 flash-bite.  The old shared branch killed on a stage-3 flash
+    // and made nights 5/6 impossible.
+    if (m_fredbearAI > 0) {
+        TickFredbear(dt, viewingCloset);
         return;
     }
 
-    // the stage counter: -1/s watched, +1/s unwatched (g136-140), 0..10
-    m_closetTickT += dt;
-    if (m_closetTickT >= 1.0f) {
-        m_closetTickT = 0.0f;
-        if (viewingCloset) {
-            if (m_closetCounter > 0) m_closetCounter -= 1;
-        } else {
-            if (m_closetCounter < 10) m_closetCounter += 1;
+    const i32 ai = m_foxyAI;
+
+    // g470: the "insta foxy" cheat puts him in the closet after 10 s.
+    if (m_instaFoxy && !m_foxyIn) {
+        m_instaFoxyT += dt;
+        if (m_instaFoxyT >= 10.0f) {
+            m_instaFoxyT = 0.0f;
+            FoxyEnterCloset(3);
         }
-        if (m_closetCounter >= 10) m_foxyGotYou = 1;   // g147
-        if (m_closetCounter < 10)  m_foxyGotYou = 0;   // g148
+    }
+
+    // g112: a fresh 1..10 die every second.  g119: every 5 s a successful
+    // Random(10) <= AI roll arms the movement flag (Fredbear takes the
+    // same lane when his AI is up).  The old port skipped the lane and
+    // incremented the closet stage every second, i.e. five times faster
+    // than the dump even at AI 10.
+    m_foxySecondT += dt;
+    if (m_foxySecondT >= 1.0f) {
+        m_foxySecondT -= 1.0f;
+        m_foxyDice = 1 + (rand() % 10);
+    }
+    if (ai > 0) {
+        m_foxyRollT += dt;
+        if (m_foxyRollT >= 5.0f) {
+            m_foxyRollT -= 5.0f;
+            if (1 + (rand() % 10) <= ai) m_foxyMove = true;
+        }
+    }
+
+    // g33/g65: the flashlight in Foxy's own hall sends him back to the
+    // living-room centre (Bonnie/Chica must not be there; the port's
+    // lanes already gate their hall presence separately).
+    if (!m_foxyIn && m_peeking) {
+        if (m_foxyLoc == FX_HALL_LEFT && m_pos == P_LEFT) {
+            m_foxyLoc = FX_ROOM_CENTER;
+            m_foxyMove = false;
+        } else if (m_foxyLoc == FX_HALL_RIGHT && m_pos == P_RIGHT) {
+            m_foxyLoc = FX_ROOM_CENTER;
+            m_foxyMove = false;
+        }
+    }
+
+    // g113-118: while the move flag is armed, the current 1 s die chooses
+    // the next room.  A hall is entered only when that hall is NOT being
+    // watched.  The center<->side moves reset the flag each time.
+    if (!m_foxyIn && m_foxyMove) {
+        switch (m_foxyLoc) {
+            case FX_ROOM_CENTER:
+                if (m_foxyDice <= 5) {
+                    m_foxyLoc = FX_ROOM_LEFT;
+                    Sfx((rand() % 2) ? "snd_right to left 1" : "snd_right to left 2",
+                        false, 8, 100);
+                } else {
+                    m_foxyLoc = FX_ROOM_RIGHT;
+                    Sfx((rand() % 2) ? "snd_left to right 1" : "snd_left to right 2",
+                        false, 8, 100);
+                }
+                m_foxyMove = false;
+                break;
+            case FX_ROOM_LEFT:
+                if (m_foxyDice <= 9) {
+                    m_foxyLoc = FX_ROOM_CENTER;
+                    m_foxyMove = false;
+                } else if (!(m_pos == P_LEFT && m_peeking)) {
+                    m_foxyLoc = FX_HALL_LEFT;
+                    m_foxyMove = false;
+                    Sfx("snd_foxyrun1", false, 9, 100);
+                }
+                break;
+            case FX_ROOM_RIGHT:
+                if (m_foxyDice <= 9) {
+                    m_foxyLoc = FX_ROOM_CENTER;
+                    m_foxyMove = false;
+                } else if (!(m_pos == P_RIGHT && m_peeking)) {
+                    m_foxyLoc = FX_HALL_RIGHT;
+                    m_foxyMove = false;
+                    Sfx("snd_foxyrun3", false, 10, 100);
+                }
+                break;
+            default:
+                // the halls have no further die transition; entering the
+                // closet is driven by the player's side below.
+                m_foxyMove = false;
+                break;
+        }
+    }
+
+    // g133/g134: Foxy leaves a hall for the closet only when the player is
+    // at the OPPOSITE door ("what side" 5 for the left hall, 1 for the
+    // right).  At the centre/closet/bed he waits in the hall.
+    if (!m_foxyIn) {
+        if (m_foxyLoc == FX_HALL_LEFT && m_pos == P_RIGHT)
+            FoxyEnterCloset(3 + (rand() % 5));
+        else if (m_foxyLoc == FX_HALL_RIGHT && m_pos == P_LEFT)
+            FoxyEnterCloset(3 + (rand() % 5));
+    }
+
+    if (m_foxyIn) {
+        if (viewingCloset) {
+            // g138: looking into the closet drains one stage per second.
+            m_closetTickT += dt;
+            if (m_closetTickT >= 1.0f) {
+                m_closetTickT -= 1.0f;
+                if (m_closetCounter > 0) m_closetCounter -= 1;
+            }
+        } else if (m_foxyMove) {
+            // g136: an armed 5 s roll adds one stage while unwatched.
+            // A roll armed while watched stays pending, exactly as in the
+            // dump (its alterable[1] is only cleared on this branch).
+            if (m_closetCounter < 10) m_closetCounter += 1;
+            m_foxyMove = false;
+        }
+        m_foxyGotYou = (m_closetCounter >= 10) ? 1 : 0;   // g147/g148
+    } else {
+        m_foxyGotYou = 0;
     }
 
     // the bite: flashing while he is at stage 3 (g255) — non-fatal, but it
     // does not stop the drain; Fredbear's version kills (g371)
-    if (viewingCloset && m_closetCounter >= 6 && m_fredbearSndT <= 0.0f) {
+    if (m_foxyIn && viewingCloset && m_closetCounter >= 6 && m_fredbearSndT <= 0.0f) {
         m_fredbearSndT = 3.0f;
         if (m_fredbearAI > 0) {
             TriggerJumpscare(358);                     // the fredbear scare
@@ -1365,6 +1518,91 @@ void FNaF4Game::TickFoxy(f32 dt, bool viewingCloset) {
         }
     }
     if (m_fredbearSndT > 0.0f) m_fredbearSndT -= dt;
+}
+
+// ------------------------------------------------------------
+// Fredbear (the dump's g346-401): a separate object from Foxy
+// ------------------------------------------------------------
+
+void FNaF4Game::TickFredbear(f32 dt, bool viewingCloset) {
+    if (m_gameover) return;
+
+    // g346/g347: watching the closet for 3 s sends Fredbear back to a
+    // living-room side.  This is what lets the player leave safely; the
+    // old port kept him there forever and killed on a stage-3 flash.
+    if (m_foxyIn && viewingCloset) {
+        m_closetTickT += dt;
+        if (m_closetTickT >= 3.0f) {
+            m_closetTickT = 0.0f;
+            m_foxyIn = false;
+            m_foxyLoc = (rand() % 2) ? FX_ROOM_LEFT : FX_ROOM_RIGHT;
+            m_foxyMove = false;
+            m_closetCounter = 0;
+            m_foxyGotYou = 0;
+            m_fredbearNearT = 0.0f;
+            m_fredbearMoveT = 0.0f;
+        }
+    } else {
+        m_closetTickT = 0.0f;
+    }
+
+    // g447-450: every 30 s (20 s on the shadow nights) Fredbear spends one
+    // of his remaining moves, going to the closet or the bed.  Nights 5/6
+    // start with 4/2 moves respectively (g444-446).
+    if (!m_foxyIn && m_foxyLoc != FX_BED) {
+        m_fredbearMoveT += dt;
+        const f32 period = (m_shadow != 0) ? 20.0f : 30.0f;
+        if (m_fredbearMoveT >= period) {
+            m_fredbearMoveT = 0.0f;
+            if (m_fredbearAlt18 > 0) {
+                --m_fredbearAlt18;
+                if ((rand() % 2) == 0) {
+                    FoxyEnterCloset(3 + (rand() % 5));
+                } else {
+                    m_foxyLoc = FX_BED;
+                    m_foxyIn = false;
+                    m_foxyMove = false;
+                }
+            }
+        }
+    }
+
+    if (m_foxyLoc == FX_BED) {
+        if (m_pos == P_BED && m_peeking) {
+            // g349-351: two seconds watched makes him leave the bed for a
+            // living-room side.  g400/g401: 15 s watched forces the closet
+            // and "got you" — the order here matches the dump's repel path.
+            m_fredbearBedWatchT += dt;
+            m_fredbearBedT += dt;
+            if (m_fredbearBedWatchT >= 2.0f) {
+                m_foxyLoc = (rand() % 2) ? FX_ROOM_LEFT : FX_ROOM_RIGHT;
+                m_fredbearBedWatchT = 0.0f;
+                m_fredbearBedT = 0.0f;
+                m_fredbearNearT = 0.0f;
+                m_fredbearMoveT = 0.0f;
+            } else if (m_fredbearBedT >= 15.0f) {
+                m_fredbearBedT = 0.0f;
+                m_pos = P_CLOSET;
+                m_walkT = 0.0f;
+                FoxyEnterCloset(10);
+                m_foxyGotYou = 1;
+            }
+        } else {
+            m_fredbearBedWatchT = 0.0f;
+            m_fredbearBedT = 0.0f;
+        }
+    } else {
+        m_fredbearBedWatchT = 0.0f;
+        m_fredbearBedT = 0.0f;
+    }
+
+    // g368/g369: alterable[6] counts the time spent on the bed/in closet;
+    // g366/g367 clears it anywhere else.  The centre-return attack is in
+    // TickBedroom (g370/g372), not a stage-3 flash kill.
+    if (m_foxyIn || m_foxyLoc == FX_BED) m_fredbearNearT += dt;
+    else                                  m_fredbearNearT = 0.0f;
+
+    m_foxyGotYou = (m_closetCounter >= 10) ? 1 : 0;
 }
 
 // ------------------------------------------------------------

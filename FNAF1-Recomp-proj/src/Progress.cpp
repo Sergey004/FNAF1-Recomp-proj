@@ -505,28 +505,81 @@ i32 Progress::StarCount(const GameProgress& p) {
     return stars;
 }
 
-// v2.23: a valid loose "freddy" save to import (game:\save\freddy or
-// game:\freddy), or NULL when none. System build only.
+// v2.178: loose-save import for EVERY night module.  Before this only
+// FNAF1's "freddy" was recognised, so a completed FNAF2/FNAF3/FNAF4/SL save
+// next to the game was never imported and Custom Night stayed locked even
+// though its unlock flags were correct.
 #if !defined(FNAF_LIVE_SAFE)
-static const char* FindLooseSavePath() {
-    static const char* kCandidates[2] = { "game:\\save\\freddy", "game:\\freddy" };
-    for (int i = 0; i < 2; ++i) {
-        FILE* f = fopen(kCandidates[i], "rb");
-        if (!f) continue;
+struct LooseSaveModule {
+    const char* file;
+    const char* section;
+    const char* levelKey;
+    int         maxLevel;
+};
+static const LooseSaveModule kLooseSaveModules[] = {
+    { "freddy",  "[freddy]",  "level",   7 },
+    { "freddy2", "[freddy2]", "level",   8 },
+    { "freddy3", "[freddy3]", "level",   7 },
+    { "fn4",     "[fn4]",     "night",   8 },
+    { "sl",      "[sl]",      "current", 5 },
+};
 
+static const char* FindLooseSaveFor(const LooseSaveModule& m) {
+    char paths[2][96];
+    fnaf::Snprintf(paths[0], sizeof(paths[0]), "game:\\save\\%s", m.file);
+    fnaf::Snprintf(paths[1], sizeof(paths[1]), "game:\\%s", m.file);
+    for (int i = 0; i < 2; ++i) {
+        FILE* f = fopen(paths[i], "rb");
+        if (!f) continue;
         char buffer[512];
         size_t n = fread(buffer, 1, sizeof(buffer) - 1, f);
         buffer[n] = '\0';
         fclose(f);
-
-        // sanity: must be a [freddy] INI with a valid level 1..7
-        char* lvl = strstr(buffer, "level=");
-        if (n == 0 || !strstr(buffer, "[freddy]") || !lvl) continue;
-        int v = atoi(lvl + 6);
-        if (v < 1 || v > 7) continue;
-        return kCandidates[i];
+        if (n == 0 || !strstr(buffer, m.section)) continue;
+        char key[32];
+        fnaf::Snprintf(key, sizeof(key), "%s=", m.levelKey);
+        char* lvl = strstr(buffer, key);
+        if (!lvl) continue;
+        const int v = atoi(lvl + strlen(key));
+        if (v < 1 || v > m.maxLevel) continue;
+        // Return one of the two static path slots; callers use it before
+        // the next FindLooseSaveFor call.
+        static char found[96];
+        strncpy(found, paths[i], sizeof(found) - 1);
+        found[sizeof(found) - 1] = '\0';
+        return found;
     }
     return NULL;
+}
+
+static bool ImportOneLooseSave(const LooseSaveModule& m) {
+    const char* srcPath = FindLooseSaveFor(m);
+    if (!srcPath) return false;
+    FILE* src = fopen(srcPath, "rb");
+    if (!src) return false;
+    char buffer[512];
+    size_t got = fread(buffer, 1, sizeof(buffer) - 1, src);
+    fclose(src);
+    if (got == 0) return false;
+
+    FILE* dst = StorageOpen(m.file, "wb", true);
+    if (!dst) return false;
+    size_t put = fwrite(buffer, 1, got, dst);
+    fclose(dst);
+    StorageClose();
+    if (put != got) return false;
+
+    printf("SAVE imported: %s\n", srcPath);
+    // Remove only the loose copy next to the XEX, so the same file is not
+    // offered on every boot.  game:\save\<file> is the Live Safe build's
+    // own save store and is deliberately kept.
+    char loosePath[96];
+    fnaf::Snprintf(loosePath, sizeof(loosePath), "game:\\%s", m.file);
+    if (strcmp(srcPath, loosePath) == 0) {
+        if (remove(srcPath) != 0)
+            printf("SAVE: WARN could not remove loose source %s after import\n", srcPath);
+    }
+    return true;
 }
 #endif
 
@@ -534,53 +587,21 @@ bool Progress::HasLooseSave() {
 #if defined(FNAF_LIVE_SAFE)
     return false;
 #else
-    return FindLooseSavePath() != NULL;
+    for (int i = 0; i < (int)(sizeof(kLooseSaveModules) / sizeof(kLooseSaveModules[0])); ++i)
+        if (FindLooseSaveFor(kLooseSaveModules[i])) return true;
+    return false;
 #endif
 }
 
-// v2.23: bring a loose "freddy" save into the XContent container. This is how
-// a Live Safe save (game:\save\freddy) or a manually-dropped original save
-// (game:\freddy) is imported into the system build. No-op in Live Safe.
 bool Progress::ImportSave() {
 #if defined(FNAF_LIVE_SAFE)
     return false;
 #else
-    const char* srcPath = FindLooseSavePath();
-    if (!srcPath) return false;
-
-    FILE* src = fopen(srcPath, "rb");
-    if (!src) return false;
-    char buffer[512];
-    size_t got = fread(buffer, 1, sizeof(buffer) - 1, src);
-    buffer[got] = '\0';
-    fclose(src);
-
-    FILE* dst = StorageOpen(kF1SaveFile, "wb", true);
-    if (!dst) return false;
-    size_t put = fwrite(buffer, 1, got, dst);
-    fclose(dst);
-    StorageClose();
-    if (put == got) {
-        // v2.42: the destination is whatever StorageOpen actually served
-        // (see the "SAVE: storage = ..." line) — don't hardcode it here
-        printf("SAVE imported: %s\n", srcPath);
-        // v2.55: remove only the truly-loose source (game:\freddy, next to
-        // the .xex) after a successful import — without that every boot
-        // re-offers the same file. game:\save\freddy is NEVER touched: that
-        // path is the Live Safe build's OWN save store, and removing it would
-        // erase that build's progress. Deletion failure is logged, non-fatal.
-        if (strcmp(srcPath, "game:\\freddy") == 0) {
-            if (remove(srcPath) == 0) {
-                printf("SAVE: loose source %s removed after import\n", srcPath);
-            } else {
-                printf("SAVE: WARN could not remove loose source %s after import\n", srcPath);
-            }
-        } else {
-            printf("SAVE: keeping %s (Live Safe home) after import\n", srcPath);
-        }
-        return true;
+    bool any = false;
+    for (int i = 0; i < (int)(sizeof(kLooseSaveModules) / sizeof(kLooseSaveModules[0])); ++i) {
+        if (ImportOneLooseSave(kLooseSaveModules[i])) any = true;
     }
-    return false;
+    return any;
 #endif
 }
 

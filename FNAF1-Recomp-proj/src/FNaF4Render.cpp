@@ -253,7 +253,6 @@ void FNaF4Render::RenderNightWin() {
 
 void FNaF4Render::RenderBedroom(const FNaF4Game& game, f32 time, f32 pan) {
     if (!m_batch || !m_pak) return;
-    (void)time;
 
     // v2.100: the bedroom base is img 16 — objInfo 60 "Active", the only
     // static full-room object of frame 3 "level" (1300x768 at (1,1), hot
@@ -283,12 +282,37 @@ void FNaF4Render::RenderBedroom(const FNaF4Game& game, f32 time, f32 pan) {
     // the flashlight peeks (full-frame art)
     if (game.Peeking()) {
         switch (game.GetPosition()) {
-            case FNaF4Game::P_LEFT:
-                Draw(game.IsDoorShut(0) ? 88 : 89, 0.0f, 0.0f, 1024.0f, 768.0f, 0xFFFFFFFF);
+            case FNaF4Game::P_LEFT: {
+                if (game.IsDoorShut(0)) {
+                    Draw(88, 0.0f, 0.0f, 1024.0f, 768.0f, 0xFFFFFFFF);
+                } else if (game.GetFoxyLocation() == FNaF4Game::FX_HALL_LEFT) {
+                    // v2.178: Foxy in the left hall — the dump's "peek
+                    // left" anim 18 (nine cells at speed 50 = 30 fps).
+                    static const i32 kFoxyL[9] = {
+                        283, 272, 285, 274, 275, 276, 278, 279, 280
+                    };
+                    Draw(kFoxyL[(i32)(time * 30.0f) % 9], 0.0f, 0.0f,
+                         1024.0f, 768.0f, 0xFFFFFFFF);
+                } else {
+                    Draw(89, 0.0f, 0.0f, 1024.0f, 768.0f, 0xFFFFFFFF);
+                }
                 break;
-            case FNaF4Game::P_RIGHT:
-                Draw(game.IsDoorShut(1) ? 375 : 255, 0.0f, 0.0f, 1024.0f, 768.0f, 0xFFFFFFFF);
+            }
+            case FNaF4Game::P_RIGHT: {
+                if (game.IsDoorShut(1)) {
+                    Draw(375, 0.0f, 0.0f, 1024.0f, 768.0f, 0xFFFFFFFF);
+                } else if (game.GetFoxyLocation() == FNaF4Game::FX_HALL_RIGHT) {
+                    // v2.178: the right hall's anim 18 (speed 50 = 30 fps)
+                    static const i32 kFoxyR[9] = {
+                        146, 104, 148, 115, 117, 118, 119, 120, 141
+                    };
+                    Draw(kFoxyR[(i32)(time * 30.0f) % 9], 0.0f, 0.0f,
+                         1024.0f, 768.0f, 0xFFFFFFFF);
+                } else {
+                    Draw(255, 0.0f, 0.0f, 1024.0f, 768.0f, 0xFFFFFFFF);
+                }
                 break;
+            }
             case FNaF4Game::P_CLOSET: {
                 // the closet base pan (422) + the occupant art by stage
                 Draw(422, 0.0f, 0.0f, 1024.0f, 768.0f, 0xFFFFFFFF);
@@ -332,8 +356,8 @@ void FNaF4Render::RenderBedroom(const FNaF4Game& game, f32 time, f32 pan) {
     //     <= 20  -> anim 16 (423,398,451,402,419)
     //     <= 30  -> anim 14 (386,383,388,384,385)
     //     >  30  -> anim 12 (391,393,382,389,390)
-    // The multi-frame animations run at the dump's speed 90 (90 ticks per
-    // frame), so one frame every 1.5 s.
+    // The multi-frame animations run at the dump's speed 90 = 54 fps
+    // (100/90/60 s per cell), NOT 90 ticks per cell (v2.178 correction).
     if (game.GetPosition() == FNaF4Game::P_BED) {
         Draw(497, 0.0f, 0.0f, 1024.0f, 768.0f, 0xFFFFFFFF);
         if (game.Peeking()) {
@@ -341,9 +365,15 @@ void FNaF4Render::RenderBedroom(const FNaF4Game& game, f32 time, f32 pan) {
             static const i32 kAnim14[5] = { 386, 383, 388, 384, 385 };
             static const i32 kAnim12[5] = { 391, 393, 382, 389, 390 };
             const i32 c = game.GetFreddyCounter();
-            const i32 frame = (i32)(game.GetBedAnimT() * 60.0f / 90.0f) % 5;
+            const i32 frame = (i32)(game.GetBedAnimT() * 54.0f) % 5;
             i32 art;
-            if (c > 30)      art = kAnim12[frame];
+            if (game.IsFredbearCloset() &&
+                game.GetFoxyLocation() == FNaF4Game::FX_BED) {
+                // v2.178: g239 — Fredbear on the bed replaces the bed art
+                // with anim 21 = img 267 (he must not use Freddy's random
+                // mini-monster frames).
+                art = 267;
+            } else if (c > 30)      art = kAnim12[frame];
             else if (c > 20) art = kAnim14[frame];
             else if (c > 10) art = kAnim16[frame];
             else {
