@@ -3,6 +3,20 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.179 — FNaF World: New Game actually spawns, and the beat test passes
+
+- **New Game left Freddy at (0,0) on the map edge.** The file setup marked
+  `m_worldInit = true` before the one-time spawn had run, so the Fazbear
+  Hills spawn never happened. It is now initialized correctly: the player
+  starts in the hills and can reach encounters.
+- **The FNaF World beat test is fixed too**: file setup is driven to
+  completion despite the title slide/fade timing, the walk follows a BFS
+  path through the dump's own collision grid, movement is reapplied every
+  tick, and the PARTY screen is opened on the root's first row instead of
+  CHIPS. World -> battle -> tokens -> party swap round-trip now passes.
+- FNAF4 remains fully finishable after v2.178 (all six nights + the
+  ending). FNAF3's beat strategy is the remaining known failure.
+
 ## v2.178 — FNAF4: the real Foxy/Fredbear lanes, and Continue fixed
 
 - **Foxy now walks through the house instead of spawning in the closet.**

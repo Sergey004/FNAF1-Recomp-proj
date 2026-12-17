@@ -291,7 +291,10 @@ void FNaFWorldGame::TickFileSetup(f32 dt, const FNaFWorldInputs& in) {
                 m_lastX = 0.0f; m_lastY = 0.0f; m_lastZone = 0;
                 m_freddyX = 0.0f; m_freddyY = 0.0f;
                 m_freddyDir = 0; m_walkT = 0.0f;
-                m_worldInit = true;
+                // v2.179: a NEW game must run the one-time spawn too —
+                // setting true here left Freddy at (0,0) on the map edge
+                // and no encounter could ever fire.
+                m_worldInit = false;
             }
             m_saveDirty = true;
             Sfx("Cartoon_Pop_01", false, 3, 100);
