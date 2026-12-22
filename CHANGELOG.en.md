@@ -3,6 +3,35 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.190 — Audio: decoder-first — every sound through AudioDecoders
+
+- `PakLoader` no longer normalizes the sound bank. `Load()`,
+  `LoadStreaming()` and both mod-overlay paths hand `AudioSystem`
+  the raw pak blob, and `PlayInternal()` decodes it once per Play:
+  RIFF/RIFX/RF64 via dr_wav, headerless PCM via the new
+  `DecodeHeaderlessPcm` (8-bit expansion; 16-bit byte order judged
+  from the payload by the old amplitude probe, swapping only when
+  the stored order differs from native), everything else via
+  dr_mp3 then dr_wav. Ogg is rejected explicitly. The decoded buffer
+  lives in the voice slot until the voice is destroyed.
+- Retired: the four-pass `NormalizeSounds()` (RIFF peel, pak-wide
+  byte-order vote, 8-bit expand, final 360 swap), streaming
+  `NormalizeOne()`/mini-vote, the `SndIsKnown8bit` name+size special
+  case, and the riff/swapped/8bit load statistics. Base-pak and
+  mod-overlay sounds take the identical pipeline.
+- Verified: host unit probe for `AudioDecoders` (LE/BE/8-bit/stereo
+  headerless, RIFF, rejection cases) passes; `tools/audio_decode_probe`
+  decodes a real MP3 and a RIFF WAV. Xbox build not checked here.
+
+## v2.189 — 4:3 output: detect via XGetVideoMode, squeeze frame on output only
+
+- `InitD3D` queries `XGetVideoMode` before device creation and, when
+  the console reports a hi-def non-widescreen (4:3) output, sets
+  `SpriteBatch::SetOutput43`. `FrameEnd` then resolves the finished
+  frame and redraws it squeezed into the central 960×720 of the
+  1280×720 back buffer — no back-buffer resizing, no mode switching,
+  no asset or game-logic changes. 16:9 outputs are untouched.
+
 ## v2.186 — FNAF4: the §3 art sweep — extras in full, demo, title, ending
 
 - **Extras (frame 10), per the dump's event groups.** Navigation is now

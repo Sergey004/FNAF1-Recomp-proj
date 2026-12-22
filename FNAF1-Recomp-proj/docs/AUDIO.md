@@ -5,6 +5,42 @@ tables were extracted from the original Clickteam executable with
 **ctfak-cpp** (tools: Events Listing, JSON export, Frame Layout Renderer).
 Each entry cites the originating event group of the office/title frame.
 
+## v2.190 — decoder-first: every sound through AudioDecoders
+
+`PakLoader` no longer normalizes the bank at all. `Load()`,
+`LoadStreaming()`, and both overlay paths hand `AudioSystem` the raw
+pak blob (complete RIFF/WAVE, MP3, or headerless PCM), and
+`AudioSystem::PlayInternal()` decodes it exactly once per Play:
+
+* `RIFF` / `RIFX` / `RF64` → dr_wav (`DecodeAudioMemory`);
+* `OggS` → rejected explicitly (no Vorbis decoder on board);
+* headerless PCM (`pakFmt == 0` with rate/channels/bits in the pak
+  table) → `DecodeHeaderlessPcm` — 8-bit expands to 16-bit, and the
+  16-bit byte order is judged from the payload by the same
+  mean-|amplitude| probe the old pak-wide vote used, swapping only
+  when the stored order differs from the native order;
+* everything else (pakFmt 2 passthrough) → dr_mp3 first, then dr_wav.
+
+The decoded allocation lives in the voice slot until the voice is
+destroyed (`FreeSlot`), exactly as the fmt=2 path did before. The old
+four-pass `NormalizeSounds()` (RIFF peel, pak-wide byte-order vote,
+8-bit expand, final 360 swap), its streaming `NormalizeOne()` and
+mini-vote, the `SndIsKnown8bit` name+size special case for XSCREAM,
+and the riff/swapped/8bit load stats are all retired — dr_wav reads
+the rate/channels/bits from the RIFF header itself, so headerless
+8-bit detection by name is gone (v2 paks record `bits`; v1 paks
+default to 16, as before). Base-pak and mod-overlay sounds now take
+byte-for-byte the same pipeline.
+
+Verification: host build of `AudioDecoders.cpp` (`g++ -std=c++11`)
+plus a unit probe — LE/BE headerless 16-bit, 8-bit expansion,
+stereo interleaving, RIFF, Ogg/garbage rejection — all pass; the
+existing `tools/audio_decode_probe` decodes a real MP3 (44100 Hz,
+217524 bytes) and a RIFF WAV. The XDK build cannot be checked here.
+
+The sections below are the pre-v2.190 history; they describe the
+retired normalizer, kept for the record.
+
 ## v2.6 — sound pipeline fix (the "noise" bug)
 
 The original 52 sounds (ctfak "Sound Dumper" on the real exe) are:

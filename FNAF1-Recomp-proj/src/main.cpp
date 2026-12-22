@@ -1487,7 +1487,7 @@ int main(int argc, char* argv[]){
     // v2.7.4: FIRST line of the log -- proves which sources are actually in
     // the running XEX (settles "for VS it's as if the files didn't change":
     // check this line or run APPLY_PATCH.bat from the minipatch)
-    printf("=== FNAF1-Recomp v2.189 built %s %s ===\n", __DATE__, __TIME__);
+    printf("=== FNAF1-Recomp v2.190 built %s %s ===\n", __DATE__, __TIME__);
     // v2.111: dev.ini (next to the XEX) — read once, before anything else.
     // A missing file or a missing key leaves every flag at its default.
     ReadDevIni();
@@ -1605,18 +1605,10 @@ int main(int argc, char* argv[]){
     if(g_pakLoaded){
         printf("Pak loaded: %d tex %d snd\n",g_pak.GetTextureCount(),g_pak.GetSoundCount());
         g_debugConsole.Print("Pak: %d tex %d snd",g_pak.GetTextureCount(),g_pak.GetSoundCount());
-        // v2.6: sound normalization report (RIFF headers peeled / BE payloads
-        // swapped / 8-bit expanded) - one glance tells if the audio pass ran
-        printf("Pak sounds: riff=%d swapped=%d 8bit=%d\n",
-               g_pak.GetSndRiffCount(),g_pak.GetSndSwappedCount(),g_pak.GetSnd8bitCount());
-
-        // v2.7.4: byte-order probe -- first 8 payload bytes of the two first
-        // bank sounds. Reference table in docs/EXE_VERSION.md:
-        //   correct 360 build : FF 86 00 8D FF 76 00 AA  (ColdPresc B)
-        //                       FE 86 00 8F 01 EC 01 64  (BallastHumMedium2)
-        //   pre-v2.7 build    : 86 FF 8D 00 76 FF AA 00 / 86 FE 8F 00 EC 01 64 01
-        // If the log matches the second row, the running XEX has the OLD
-        // PakLoader (that is the remaining noise on the console).
+        // v2.190: decoder-first — sounds are handed to AudioDecoders
+        // raw; the first-8-byte probe below now shows the RAW pak bytes
+        // (a complete RIFF header for the current writer), not a
+        // normalized payload. Kept for field diagnosis only.
         for(int si=0; si<2 && si<g_pak.GetSoundCount(); ++si){
             PakLoadedSound* s = g_pak.GetSound(si);
             if(s && s->data && s->dataSize>=8){

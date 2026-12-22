@@ -41,9 +41,10 @@ mods.
   visible if game code asks for them; adding a sound that an event
   already looks up by name is the usual way to re-skin audio.
 * Use either pak version (v1: 32-byte sound entries; v2: 36-byte,
-  with the `bits` word). Overlay sounds are normalized with the same
-  pipeline as the base pak, including the pak-wide PCM byte-order
-  vote of the *base* pak.
+  with the `bits` word). Overlay sounds go through the same
+  decoder-first playback as base-pak sounds (v2.190): a complete WAV
+  or MP3 blob is decoded on first Play, and headerless PCM uses the
+  pak table's rate/channels/bits.
 
 ## Safety
 

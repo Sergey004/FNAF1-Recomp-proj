@@ -169,35 +169,44 @@ bool AudioSystem::PlayInternal(PakLoader* pak, const char* sndName, bool loop, f
         printf("AudioSystem: sound not found: %s\n", sndName);
         return false;
     }
-    if (!snd->data || snd->dataSize == 0) return false;
+    if (!snd->data || snd->dataSize == 0 || snd->format != 0) return false;
 
-    const u8* audioData = snd->data;
-    u32 audioSize = snd->dataSize;
-    u32 audioSampleRate = snd->sampleRate ? snd->sampleRate : 22050;
-    u32 audioChannels = snd->channels ? snd->channels : 1;
+    // v2.190: DECODER-FIRST — PakLoader hands every entry as a raw pak
+    // blob. Sniff the format here, once, and decode to platform-native
+    // PCM16. This is the single pipeline for base-pak and mod sounds,
+    // WAV (RIFF) and MP3 included; no PakLoader normalization.
     DecodedAudio decoded;
     ResetDecodedAudio(decoded);
-
-    // Normalized FNAF1/PCM blobs keep their existing zero-decode path.
-    // A PCM entry rejected by normalization (OOM, unsupported bit depth)
-    // must fail closed, not be misdetected as an arbitrary MPEG stream.
-    if (snd->format != 0 && snd->pakFmt == 0) {
-        printf("AudioSystem: %s is not playable PCM\n", sndName);
+    bool decodedOk;
+    if (snd->pakFmt == 0 && snd->dataSize >= 4 &&
+        (memcmp(snd->data, "RIFF", 4) == 0 ||
+         memcmp(snd->data, "RIFX", 4) == 0 ||
+         memcmp(snd->data, "RF64", 4) == 0)) {
+        decodedOk = DecodeAudioMemory(snd->data, snd->dataSize, decoded);
+    } else if (snd->pakFmt == 0 && snd->dataSize >= 4 &&
+               memcmp(snd->data, "OggS", 4) == 0) {
+        decodedOk = false;   // Ogg/Vorbis: not decoded (explicit, no guess)
+    } else if (snd->pakFmt == 0 && snd->sampleRate && snd->channels &&
+               (snd->bits == 8 || snd->bits == 16)) {
+        // Headerless PCM (Clickteam 2.5 export): rate/channels/bits
+        // come from the pak table.
+        decodedOk = DecodeHeaderlessPcm(snd->data, snd->dataSize,
+                                        snd->sampleRate, snd->channels,
+                                        snd->bits, decoded);
+    } else {
+        // Passthrough (pakFmt 2) or unrecognized: dr_mp3 first, then
+        // the WAV reader, which accepts both RIFF and RIFX.
+        decodedOk = DecodeAudioMemory(snd->data, snd->dataSize, decoded);
+    }
+    if (!decodedOk || !decoded.data) {
+        printf("AudioSystem: cannot decode %s (pak fmt=%u)\n", sndName, snd->pakFmt);
+        FreeDecodedAudio(decoded);
         return false;
     }
-
-    // Passthrough blobs are decoded here and owned by the voice slot until
-    // XAudio2 has stopped and destroyed the voice.
-    if (snd->format != 0) {
-        if (!DecodeAudioMemory(snd->data, snd->dataSize, decoded)) {
-            printf("AudioSystem: cannot decode %s (pak fmt=%u)\n", sndName, snd->pakFmt);
-            return false;
-        }
-        audioData = decoded.data;
-        audioSize = decoded.dataSize;
-        audioSampleRate = decoded.sampleRate;
-        audioChannels = decoded.channels;
-    }
+    const u8* audioData = decoded.data;
+    u32 audioSize = decoded.dataSize;
+    u32 audioSampleRate = decoded.sampleRate;
+    u32 audioChannels = decoded.channels;
 
     // Find a free slot (steal the oldest non-looping slot as fallback)
     int slot = -1;
@@ -253,7 +262,9 @@ bool AudioSystem::PlayInternal(PakLoader* pak, const char* sndName, bool loop, f
     // default source->master mapping is exactly what made the office bank
     // sound correct. Only a non-zero channel pan (added later for SL) needs
     // an explicit matrix. Do not send a unity/default matrix at play time.
-    const u32 matrixChannels = (snd->format != 0) ? audioChannels : 1;
+    // v2.190: every sound is decoded now, so the matrix uses the true
+    // decoded channel count (was gated on the old normalized flag).
+    const u32 matrixChannels = audioChannels;
     float pan = (channel >= 0 && channel < 32) ? m_channelPan[channel] : 0.0f;
     if (pan != 0.0f) {
         ApplyOutputPan(voice, reinterpret_cast<IXAudio2MasteringVoice*>(m_master),

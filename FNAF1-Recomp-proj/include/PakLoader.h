@@ -38,15 +38,18 @@ struct PakLoadedTexture {
 
 struct PakLoadedSound {
     char name[64];
-    u8*  data;       // v2.6: start of PLAYABLE PCM (data-chunk payload when the
-                     //       blob is a complete RIFF/WAVE file, blob otherwise)
+    // v2.190: DECODER-FIRST — `data`/`dataSize` always point at the RAW
+    // pak blob (complete RIFF/WAVE file, headerless PCM payload, or a
+    // passthrough MP3). PakLoader no longer normalizes the bank;
+    // AudioSystem routes every entry through AudioDecoders (dr_wav /
+    // dr_mp3 / DecodeHeaderlessPcm) on first playback, so a mod WAV/MP3
+    // and a base-pak sound go through exactly the same pipeline.
+    u8*  data;
     u32  dataSize;
-    u32  format;     // 0 = PCM16 ready to play, 1 = unsupported codec (skipped)
-    u32  sampleRate;
+    u32  format;     // v2.190: 0 = raw blob, hand to the decoder (always 0 now)
+    u32  sampleRate; // pak table values for headerless PCM; 0 = unknown
     u32  channels;
-    u32  bits;       // v2.6: source bit depth (8/16); 8-bit payloads are
-                     //       expanded to 16-bit at load, so Play() always
-                     //       receives 16-bit little-endian data
+    u32  bits;       // v2.190: pak table bit depth (8/16) for headerless PCM
     // v2.29 streaming mode: blob location in the pak file; resident=false
     // until the first FindSound/Play reads it into an owned buffer.
     u32  fileOff;
@@ -71,9 +74,9 @@ public:
     //   * textures — created/uploaded on the first FindTexture, source
     //     blob freed right after (UMA: once it is in the D3D texture it
     //     lives in the same 512 MB pool the GPU reads);
-    //   * sounds — read + normalized (RIFF peel / byte order / 8-bit
-    //     expand) on the first FindSound; fmt=2 keeps the complete blob so
-    //     AudioSystem can decode it with dr_mp3/dr_wav on playback;
+    //   * sounds — read raw on the first FindSound and decoded by
+    //     AudioSystem (dr_wav / dr_mp3 / headerless PCM) on playback
+    //     (v2.190: decoder-first, no load-time normalization);
     //   * PreloadAsync() pushes a set of texture names to a background
     //     thread (XDK) so a room-to-room transition pulls the next
     //     room's assets while the frame renders. PC builds fall back to
@@ -123,14 +126,6 @@ public:
     int GetOverlayReplacedCount() const { return m_overlayReplaced; }
     int GetOverlayAddedCount() const { return m_overlayAdded; }
 
-    // v2.6: sound-normalization statistics (for the debug overlay / log):
-    // how many blobs carried a RIFF header, how many 16-bit payloads were
-    // byte-swapped (pak written with big-endian PCM), how many 8-bit
-    // payloads were expanded.
-    int GetSndRiffCount() const   { return m_sndRiff; }
-    int GetSndSwappedCount() const { return m_sndSwapped; }
-    int GetSnd8bitCount() const   { return m_snd8bit; }
-
 private:
     void* m_device;
     PakLoadedTexture* m_textures;
@@ -170,23 +165,17 @@ private:
     bool  ApplyOverlayStreaming(const char* overlayPath);
     bool  ReadOverlayAt(u32 off, u32 size, u8* dst);
 
-    // v2.6: owned 16-bit expansion buffers for 8-bit sounds (freed in Unload)
+    // v2.190: owned buffers for lazily read streaming blobs and copied
+    // overlay blobs (freed in Unload via FreeOwned).
     struct OwnedBuf { u8* data; struct OwnedBuf* next; };
     OwnedBuf* m_owned;
 
-    // v2.6: normalization stats
-    int m_sndRiff;
-    int m_sndSwapped;
-    int m_snd8bit;
-
     u32 LoadBE32(const u8* p);
-    void NormalizeSounds();
     void FreeOwned();
 
     // ---- v2.29 streaming mode internals ----
     void* m_file;            // FILE* of the open pak (streaming mode)
     bool  m_streaming;
-    bool  m_swapAll;         // pak-wide PCM byte-order verdict (mini-vote at load)
     // background preload (XDK): ring queues of texture AND sound indices +
     // worker. v2.81: sounds ride the same async lane (a room's blobs used to
     // be read synchronously on the first Play — a mid-room hitch).
@@ -194,10 +183,6 @@ private:
     void  EnsureSoundLoaded(int idx);
     bool  ReadAt(u32 off, u32 size, u8* dst);   // CS-guarded seek+read
     void  UploadTexture(int idx, const u8* blob);
-    void  NormalizeOne(int idx);                // per-sound, after its blob lands
-    void  PickVoteCandidates();                 // choose sounds for the mini-vote
-    int   m_voteIdx[8];                         // candidate sounds for the vote
-    int   m_voteCount;
     void* m_thread;                             // HANDLE (XDK)
     void* m_wakeEvent;                          // HANDLE (XDK)
     void* m_cs;                                 // CRITICAL_SECTION* (XDK): the queues

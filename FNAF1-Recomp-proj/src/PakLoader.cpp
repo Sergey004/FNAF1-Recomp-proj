@@ -98,12 +98,8 @@ PakLoader::PakLoader()
     , m_pakSize(0)
     , m_pakVersion(1)  // default to v1 for backward compat
     , m_owned(0)
-    , m_sndRiff(0)
-    , m_sndSwapped(0)
-    , m_snd8bit(0)
     , m_file(0)            // v2.29 streaming state
     , m_streaming(false)
-    , m_swapAll(false)
     , m_overlayFile(0)        // v2.188: mod overlay state
     , m_overlayData(0)
     , m_overlayDataSize(0)
@@ -113,7 +109,6 @@ PakLoader::PakLoader()
     , m_overlayAdded(0)
     , m_overlayStreaming(false)
     , m_overlayVersion(1)
-    , m_voteCount(0)
     , m_thread(0)
     , m_wakeEvent(0)
     , m_cs(0)
@@ -127,191 +122,10 @@ PakLoader::PakLoader()
     m_overlayPath[0] = 0;   // v2.188: no overlay until SetOverlay()
 }
 
-// =====================================================================
-//  v2.6 sound normalization
-//  -------------------------------------------------------------------
-//  The pak container is big-endian by convention: the header fields are
-//  BE32 (see LoadBE32) and the texture blobs are stored with byte-swapped
-//  DXT words (converted back at upload, see ConvertDxtPakToGpu above).
-//  Depending on which tool wrote a given fnaf1.pak, the sound payloads
-//  inside it may be:
-//
-//    1) headerless LITTLE-endian PCM16  (what AudioSystem expects)
-//    2) headerless BIG-endian PCM16     (played as LE = pure noise!)
-//    3) a complete RIFF/WAVE file       (44..172 byte headers: some of the
-//                                       original WAVs carry LIST/INFO
-//                                       chunks before 'data')
-//    4) a RIFF file with byte-swapped payloads
-//    5) 8-bit PCM (XSCREAM) presented as 16-bit (noise again)
-//
-//  NormalizeSounds() runs once at Load() and turns every entry into
-//  case 1, so AudioSystem can stay dumb:
-//    * SndRiffParse() walks the chunk list when the blob begins with
-//      'RIFF'....'WAVE' (chunk sizes may be LE or BE) and re-points the
-//      entry at the 'data' payload with the real rate/channels/bits;
-//    * 16-bit payloads are byte-order tested by comparing the mean
-//      |amplitude| of the stream read BOTH ways (the wrong order moves
-//      the near-uniform low bytes into the high position and inflates
-//      the amplitude several-fold; measured margin on the real bank is
-//      3.1x..88x for 50/51 sounds). The pak votes as a WHOLE so a single
-//      loud edge-case sound cannot flip the decision, and the literal
-//      white-noise loops (static/static2) do not vote;
-//    * 8-bit payloads are expanded to 16-bit into owned buffers
-//      (XAudio2 2.x on the 360 has no 8-bit sample format).
-// =====================================================================
-
-static u32 SndRdLE32(const u8* p) {
-    return (u32)p[0] | ((u32)p[1] << 8) | ((u32)p[2] << 16) | ((u32)p[3] << 24);
-}
-static u16 SndRdLE16(const u8* p) {
-    return (u16)((u32)p[0] | ((u32)p[1] << 8));
-}
-static u32 SndRdBE32(const u8* p) {
-    return ((u32)p[0] << 24) | ((u32)p[1] << 16) | ((u32)p[2] << 8) | (u32)p[3];
-}
-
-struct SndRiffInfo {
-    u32 tag;        // 1 = PCM
-    u32 channels;
-    u32 rate;
-    u32 bits;
-    u32 dataOff;    // payload offset inside the blob
-    u32 dataSize;   // payload size
-};
-
-// Walk a RIFF/WAVE chunk list. Tolerates byte-swapped (BE) size fields:
-// the first size that fits inside the blob wins.
-static bool SndRiffParse(const u8* p, u32 size, SndRiffInfo& out) {
-    // A canonical RIFF/WAVE is 44 bytes of header + the payload, and the
-    // FNAF paks now carry the COMPLETE WAV blob (the header holds the
-    // original rate/channels/bit depth — the same parameters FNAF1 always
-    // read from the fmt chunk). 64 used to reject tiny-but-valid sounds.
-    if (size < 44) return false;
-    if (p[0] != 'R' || p[1] != 'I' || p[2] != 'F' || p[3] != 'F') return false;
-    if (p[8] != 'W' || p[9] != 'A' || p[10] != 'V' || p[11] != 'E') return false;
-
-    SndRiffInfo r;
-    r.tag = 1; r.channels = 0; r.rate = 0; r.bits = 0;
-    r.dataOff = 0; r.dataSize = 0;
-    bool gotFmt = false, gotData = false;
-
-    u32 pos = 12;
-    while (pos + 8 <= size) {
-        const u8* id = p + pos;
-        const u32 maxSz = size - pos - 8;
-        u32 sz = SndRdLE32(p + pos + 4);
-        if (sz > maxSz) {
-            // try big-endian size before giving up
-            const u32 szBE = SndRdBE32(p + pos + 4);
-            if (szBE <= maxSz) sz = szBE;
-            else return false;
-        }
-        if (id[0] == 'f' && id[1] == 'm' && id[2] == 't' && id[3] == ' ' && sz >= 16) {
-            const u8* f = p + pos + 8;
-            r.tag      = SndRdLE16(f + 0);
-            r.channels = SndRdLE16(f + 2);
-            r.rate     = SndRdLE32(f + 4);
-            r.bits     = SndRdLE16(f + 14);
-            gotFmt = true;
-            // WAVE_FORMAT_EXTENSIBLE: the real tag hides in SubFormat GUID
-            if (r.tag == 0xFFFE && sz >= 40) r.tag = SndRdLE16(f + 24);
-        } else if (id[0] == 'd' && id[1] == 'a' && id[2] == 't' && id[3] == 'a') {
-            r.dataOff = pos + 8;
-            r.dataSize = sz <= (size - r.dataOff) ? sz : (size - r.dataOff);
-            gotData = true;
-            break;
-        }
-        pos += 8 + sz + (sz & 1);
-    }
-    if (!gotFmt || !gotData || r.dataSize == 0) return false;
-    if (r.tag != 1) return false;                 // PCM only
-    if (r.channels == 0 || r.channels > 2) return false;
-    if (r.rate < 3000 || r.rate > 96000) return false;
-    if (r.bits != 8 && r.bits != 16) return false;
-    out = r;
-    return true;
-}
-
-// Byte-order probe.
-//
-// Real audio stores the waveform COARSE value in the high byte and fine
-// detail in the low byte. Reading the stream in the wrong order moves the
-// (near-uniform, large) low bytes into the high position, which always
-// inflates the mean amplitude several-fold. We therefore read the mean
-// |sample| BOTH ways; the smaller reading is the true one.
-//
-// Measured on the real FNaF1 bank (52 sounds, see tools/fix_pak_sounds.py
-// report): 50/51 sounds separate by 3.1x..88x. The only near-tie is
-// XSCREAM2 (0.97x, a near-full-scale scream) — it abstains here and is
-// covered by the pak-wide majority vote instead of its own probe.
-//   returns  1 = looks BIG-endian,  0 = looks little-endian,
-//           -1 = abstain (silence or ambiguous)
-static int SndPcmByteOrderVote(const u8* p, u32 bytes, u32 bits) {
-    if (bits == 8) {
-        // 8-bit unsigned PCM: values are 0..255, center at 128
-        // For unsigned 8-bit, silence is around 128
-        const u32 n = bytes;
-        if (n < 512) return -1;
-        u32 scan = n < 2000000u ? n : 2000000u;
-        u64 sumLE = 0, sumBE = 0;  // Same calculation for 8-bit (byte order doesn't matter for 8-bit)
-        // Actually 8-bit doesn't have byte order issues, it's just bytes
-        // But we check if it's treated as 16-bit LE vs BE
-        // For 8-bit, there's no byte order issue - return -1 (abstain)
-        return -1;
-    }
-    const u32 n = bytes / 2;
-    if (n < 512) return -1;                       // too short to judge
-    u32 scan = n < 2000000u ? n : 2000000u;       // cap at ~4 MB of work
-    u64 sumLE = 0, sumBE = 0;
-    for (u32 i = 0; i < scan; ++i) {
-        const u32 lo = p[i * 2 + 0];
-        const u32 hi = p[i * 2 + 1];
-        // |s16| of the LE reading (v = lo | hi<<8)
-        const u32 vLE = lo | (hi << 8);
-        sumLE += (vLE & 0x8000) ? (65536u - vLE) : vLE;
-        // |s16| of the BE reading (v = hi | lo<<8)
-        const u32 vBE = hi | (lo << 8);
-        sumBE += (vBE & 0x8000) ? (65536u - vBE) : vBE;
-    }
-    const f64 le = (f64)sumLE / scan;
-    const f64 be = (f64)sumBE / scan;
-    if (le < 4.0 && be < 4.0) return -1;          // digital silence
-    if (be < le * 0.8) return 1;                  // BE reading much quieter -> stored BE
-    if (le < be * 0.8) return 0;                  // LE reading much quieter -> stored LE
-    return -1;                                    // near-tie: abstain
-}
-
-static void SndSwap16InPlace(u8* p, u32 bytes) {
-    const u32 n = bytes / 2;
-    for (u32 i = 0; i < n; ++i) {
-        u8 t = p[i * 2]; p[i * 2] = p[i * 2 + 1]; p[i * 2 + 1] = t;
-    }
-}
-
-// Literal white-noise loops: they look like noise in both byte orders and
-// must not vote (their name always contains "static").
-static bool SndIsLiteralNoise(const char* name) {
-    for (const char* s = name; *s; ++s) {
-        if (s[0] == 's' && s[1] == 't' && s[2] == 'a' && s[3] == 't' &&
-            s[4] == 'i' && s[5] == 'c') return true;
-    }
-    return false;
-}
-
-// The original XSCREAM is the ONLY 8-bit sound in the whole bank
-// (115316 u8 samples, see the sound dump). When it arrives headerless the
-// pak entry cannot express the bit depth, so match it by name+size.
-static bool SndIsKnown8bit(const char* name, u32 bytes) {
-    const char* x = "XSCREAM";
-    // match "snd_XSCREAM" / "XSCREAM" anywhere in the name
-    for (const char* s = name; *s; ++s) {
-        int i = 0;
-        while (x[i] && s[i] == x[i]) ++i;
-        if (!x[i]) return bytes == 115316 || bytes == 115360;
-        if (!s[i]) break;
-    }
-    return false;
-}
+// v2.190: the v2.6 sound-normalization helpers (RIFF walk, byte-order
+// vote, 8-bit expansion, in-place swaps) are retired: AudioDecoders
+// produces platform-native PCM16 from RIFF/WAVE, MP3 and headerless PCM,
+// and PakLoader hands every sound to it raw.
 
 void PakLoader::FreeOwned() {
     OwnedBuf* b = m_owned;
@@ -322,104 +136,6 @@ void PakLoader::FreeOwned() {
         b = nx;
     }
     m_owned = 0;
-}
-
-void PakLoader::NormalizeSounds() {
-    if (!m_sounds || m_numSounds <= 0) return;
-
-    // ---- pass 1: peel RIFF containers --------------------------------
-    for (int i = 0; i < m_numSounds; ++i) {
-        PakLoadedSound& s = m_sounds[i];
-        // NOTE: s.bits is already set from pak v2 loader; don't overwrite with 16
-        if (s.pakFmt != 0) continue; // keep compressed/RIFF input whole for dr_libs
-        if (!s.data || s.dataSize < 44) continue;
-        SndRiffInfo ri;
-        if (SndRiffParse(s.data, s.dataSize, ri)) {
-            s.data      += ri.dataOff;
-            s.dataSize   = ri.dataSize;
-            s.sampleRate = ri.rate;
-            s.channels   = ri.channels;
-            s.bits       = ri.bits;
-            ++m_sndRiff;
-        }
-    }
-
-    // ---- pass 2: pak-wide byte-order vote -----------------------------
-    // A pak written by a big-endian tool has ALL payloads of same bit-depth swapped;
-    // deciding once avoids mis-flagging one unusual sound in isolation.
-    // The probe abstains on silence and near-ties; those are covered by majority.
-    int voteSwap = 0, voteNative = 0;
-    for (int i = 0; i < m_numSounds; ++i) {
-        const PakLoadedSound& s = m_sounds[i];
-        if (s.pakFmt != 0) continue; // compressed bytes are not PCM vote samples
-        if (s.format != 0 || !s.data) continue;
-        if (s.bits == 0) continue; // unknown depth
-        if (SndIsLiteralNoise(s.name)) continue;
-        if (SndIsKnown8bit(s.name, s.dataSize)) continue;
-        const int v = SndPcmByteOrderVote(s.data, s.dataSize, s.bits);
-        if (v > 0) ++voteSwap;
-        else if (v == 0) ++voteNative;
-    }
-    const bool swapAll = (voteSwap > voteNative) && voteSwap > 0;
-    m_swapAll = swapAll;   // v2.188: overlay sounds inherit the verdict
-
-    // ---- pass 3: fix what needs fixing ---------------------------------
-    for (int i = 0; i < m_numSounds; ++i) {
-        PakLoadedSound& s = m_sounds[i];
-        if (!s.data || s.dataSize == 0) { s.format = 1; continue; }
-
-        // fmt = 2 keeps its complete blob and is decoded by AudioSystem;
-        // compressed bytes must never reach XAudio2 as raw PCM.
-        // (Mirrors the streaming path's NormalizeOne check.)
-        if (s.pakFmt != 0) { s.format = 1; continue; }
-
-        if (s.bits == 8 || SndIsKnown8bit(s.name, s.dataSize)) {
-            // expand u8 -> s16 into an owned buffer
-            const u32 n = s.dataSize;             // one byte per sample
-            u8* out = new (std::nothrow) u8[n * 2];
-            if (!out) { s.format = 1; continue; }
-            for (u32 k = 0; k < n; ++k) {
-                const int v = ((int)s.data[k] - 128) << 8;
-                out[k * 2 + 0] = (u8)(v & 0xFF);
-                out[k * 2 + 1] = (u8)((v >> 8) & 0xFF);
-            }
-            OwnedBuf* b = new (std::nothrow) OwnedBuf;
-            if (!b) { delete[] out; s.format = 1; continue; }
-            b->data = out; b->next = m_owned; m_owned = b;
-            s.data = out;
-            s.dataSize = n * 2;
-            s.bits = 16;
-            s.format = 0;
-            ++m_snd8bit;
-            continue;
-        }
-
-        if (s.bits != 16) { s.format = 1; continue; }  // unknown depth
-        if (swapAll) { SndSwap16InPlace(s.data, s.dataSize); ++m_sndSwapped; }
-        s.format = 0;
-    }
-
-    // ---- pass 4: final byte order for THIS platform ---------------------
-    // XDK doc "Audio Data and Endianness" (audio_overview_xaudio2_
-    // endianness.htm): "On Xbox 360, PCM audio whose WAVEFORMATEX format
-    // contains a wBitsPerSample value of 16 or 32 should byte-swap its
-    // audio data. If wBitsPerSample is 16, each pair of bytes in the audio
-    // data should be exchanged." The 360 XAudio2 mixes on the big-endian
-    // PPC and does no conversion of its own — feeding it the PC-convention
-    // little-endian PCM16 produced by passes 1-3 plays as pure noise
-    // (exactly the "noise is still there" report from the console build).
-    for (int i = 0; i < m_numSounds; ++i) {
-        PakLoadedSound& s = m_sounds[i];
-        if (s.format != 0 || s.bits != 16) continue;
-        if (!s.data || s.dataSize < 2) continue;
-        SndSwap16InPlace(s.data, s.dataSize);
-    }
-
-    // v2.7.4: name the normalization target in the log so the running XEX
-    // is diagnosable from the console output alone
-    const char* sndTarget = "BE(360)";
-    printf("PakLoader: sounds normalized (riff=%d swapped=%d 8bit=%d, vote %d/%d, target %s)\n",
-           m_sndRiff, m_sndSwapped, m_snd8bit, voteSwap, voteNative, sndTarget);
 }
 
 PakLoader::~PakLoader()
@@ -476,14 +192,9 @@ void PakLoader::Unload()
     m_numSounds = 0;
     m_device = 0;
     m_pakSize = 0;
-    m_sndRiff = 0;
-    m_sndSwapped = 0;
-    m_snd8bit = 0;
     // v2.29 streaming state
     if (m_file) { fclose((FILE*)m_file); m_file = 0; }
     m_streaming = false;
-    m_swapAll = false;
-    m_voteCount = 0;
     m_qHead = m_qTail = 0;
     m_quit = false;
     // v2.188: mod overlay state — the overlay FILE* and its resident
@@ -680,7 +391,7 @@ bool PakLoader::Load(const char* pakPath, void* device)
         m_sounds[i].name[63] = '\0';
         m_sounds[i].data = (u8*)(m_pakData + dataOff);
         m_sounds[i].dataSize = dataSize;
-        m_sounds[i].format = fmt;
+        m_sounds[i].format = (dataSize > 0) ? 0 : 1;  // 0 = raw blob, decode at Play
         m_sounds[i].sampleRate = sr;
         m_sounds[i].channels = ch;
         m_sounds[i].bits = bits;  // v2: bit depth from pak
@@ -689,15 +400,15 @@ bool PakLoader::Load(const char* pakPath, void* device)
         m_sounds[i].pakFmt = fmt;
     }
 
-    // v2.6: normalize the sound bank into plain little-endian PCM16
-    // (peel RIFF headers, fix byte order, expand 8-bit) so AudioSystem
-    // can submit every entry to XAudio2 as-is.
-    NormalizeSounds();
+    // v2.190: decoder-first — sounds stay raw (RIFF/MP3/headerless PCM)
+    // and AudioSystem decodes them on first playback. No normalization.
+    printf("PakLoader: sounds left raw for decoder-first playback (%d entries)\n",
+           m_numSounds);
 
-    // v2.188: merge the mod overlay over the base tables. It runs
-    // AFTER NormalizeSounds: overlay sounds are normalized by the same
-    // pipeline (see ApplyOverlayEager), and overlay textures are
-    // uploaded there too. A bad mod is logged and skipped.
+    // v2.188: merge the mod overlay over the base tables. Overlay
+    // sounds are copied raw like the base bank (see ApplyOverlayEager),
+    // and overlay textures are uploaded there too. A bad mod is logged
+    // and skipped.
     if (overlayPath[0]) {
         if (!ApplyOverlayEager(overlayPath))
             printf("PakLoader: mod overlay '%s' skipped (base pak still loaded)\n",
@@ -725,10 +436,9 @@ bool PakLoader::Load(const char* pakPath, void* device)
 //      entry; FindTexture ensures synchronously so a render can never
 //      see a half-loaded texture;
 //    * sounds: read into an owned buffer on the first FindSound and
-//      normalized per-sound (RIFF peel / 8-bit expand / byte order).
-//      The pak-wide byte-order verdict cannot use the whole bank, so a
-//      MINI-VOTE at load time reads the first 4 KB of a few mid-size
-//      16-bit sounds and runs the same SndPcmByteOrderVote;
+//      handed to AudioSystem raw; the decoder (AudioDecoders) decodes
+//      RIFF/WAVE, MP3 and headerless PCM on playback, judging byte
+//      order from each payload itself (v2.190 — no load-time vote);
 //    * PreloadAsync(): room/camera switches push a name list to a
 //      background worker (XDK) that runs the same ensure steps ahead of
 //      the render — HDD seeks happen while the current frame draws.
@@ -755,8 +465,8 @@ bool PakLoader::ReadAt(u32 off, u32 size, u8* dst)
 // =====================================================================
 //  v2.188 MOD OVERLAY (docs/MODS.md) — a mod pak merged over the base
 //  pak by asset name. Eager overlays are read whole into a private
-//  buffer (their blobs are then normalized/uploaded exactly like the
-//  base pak's); streaming overlays keep tables+name-pool resident and
+//  buffer (their blobs are copied raw like the base pak's); streaming
+//  overlays keep tables+name-pool resident and
 //  read blobs lazily through their own FILE*. Overlay entries are
 //  flagged `overlay` so the ensure paths route to the right file.
 //  A duplicate name REPLACES the base entry in place (the base
@@ -979,8 +689,9 @@ bool PakLoader::ApplyOverlayEager(const char* overlayPath)
         } else {
             dst = sndOut++; tbl[dst] = s;
         }
-        // Copy the blob into an OwnedBuf (normalize in place like the
-        // base bank, but only for this entry — see below).
+        // Copy the blob into an OwnedBuf. The copy is needed because the
+        // overlay file buffer `buf` is freed on return — the base bank
+        // can point into m_pakData, overlay entries cannot.
         u8* copy = new (std::nothrow) u8[s.dataSize ? s.dataSize : 1];
         if (!copy) { if (newSnd) delete[] newSnd; delete[] buf; return false; }
         if (s.dataSize) memcpy(copy, buf + s.fileOff, s.dataSize);
@@ -989,46 +700,10 @@ bool PakLoader::ApplyOverlayEager(const char* overlayPath)
         b->data = copy; b->next = m_owned; m_owned = b;
         tbl[dst].data = copy;
         tbl[dst].resident = true;
-        // Normalize this one entry (same rules as NormalizeSounds
-        // passes 1/3/4, minus the pak-wide byte-order vote: overlay
-        // sounds inherit the BASE pak's verdict — a mod built with
-        // the same tool has the same byte order).
-        PakLoadedSound& e = tbl[dst];
-        if (e.pakFmt == 0 && e.data && e.dataSize >= 44) {
-            SndRiffInfo ri;
-            if (SndRiffParse(e.data, e.dataSize, ri)) {
-                e.data += ri.dataOff; e.dataSize = ri.dataSize;
-                e.sampleRate = ri.rate; e.channels = ri.channels; e.bits = ri.bits;
-                ++m_sndRiff;
-            }
-        }
-        if (e.pakFmt != 0) { e.format = 1; continue; }
-        if (!e.data || e.dataSize == 0) { e.format = 1; continue; }
-        if (e.bits == 8 || SndIsKnown8bit(e.name, e.dataSize)) {
-            const u32 n = e.dataSize;
-            u8* out = new (std::nothrow) u8[n * 2];
-            if (!out) { e.format = 1; continue; }
-            for (u32 k = 0; k < n; ++k) {
-                const int v = ((int)e.data[k] - 128) << 8;
-                out[k*2+0] = (u8)(v & 0xFF); out[k*2+1] = (u8)((v >> 8) & 0xFF);
-            }
-            OwnedBuf* ob = new (std::nothrow) OwnedBuf;
-            if (!ob) { delete[] out; e.format = 1; continue; }
-            ob->data = out; ob->next = m_owned; m_owned = ob;
-            e.data = out; e.dataSize = n * 2; e.bits = 16; e.format = 0;
-            ++m_snd8bit;
-        } else if (e.bits != 16) {
-            e.format = 1;
-        } else {
-            // The base NormalizeSounds vote decided the byte order;
-            // replay the same swap here, then the unconditional
-            // pass-4 swap (the eager path swaps every 16-bit PCM
-            // unconditionally, see NormalizeSounds pass 4).
-            if (m_swapAll) { SndSwap16InPlace(e.data, e.dataSize); ++m_sndSwapped; }
-            e.format = 0;
-        }
-        if (e.format == 0 && e.bits == 16 && e.data && e.dataSize >= 2)
-            SndSwap16InPlace(e.data, e.dataSize);
+        // v2.190: decoder-first — the overlay blob stays raw (complete
+        // RIFF/MP3 or headerless PCM); AudioSystem decodes it on Play,
+        // same as a base-pak entry. No per-entry normalization.
+        tbl[dst].format = (s.dataSize > 0) ? 0 : 1;
     }
     if (newSnd) { m_sounds = newSnd; m_numSounds = newSndCount; }
     m_overlayBaseSnd = m_numSounds - sndAppended;
@@ -1186,7 +861,7 @@ bool PakLoader::ApplyOverlayStreaming(const char* overlayPath)
         s.overlay = 1;
         s.data = 0;                    // lazy: ReadOverlayAt on first use
         s.resident = false;
-        s.format = 1;                  // until loaded+normalized
+        s.format = 1;                  // until loaded (0 = raw blob)
 
         const int baseCount = newSndCount - sndAppended;
         const int baseIdx = OverlayFindSound(m_sounds, baseCount, s.name);
@@ -1203,76 +878,11 @@ bool PakLoader::ApplyOverlayStreaming(const char* overlayPath)
     return true;
 }
 
-// Per-sound normalization after its blob lands in RAM. Same pipeline as
-// the eager NormalizeSounds() passes 1/3/4, but per entry, plus: a raw
-// passthrough blob stays whole for AudioSystem's dr_mp3/dr_wav adapter.
-void PakLoader::NormalizeOne(int idx)
+// v2.190: decoder-first — mark a freshly read streaming blob as a raw
+// blob for AudioSystem (0 = decode at Play, 1 = nothing to play).
+static void MarkRawOrEmpty(PakLoadedSound& s)
 {
-    PakLoadedSound& s = m_sounds[idx];
-    s.bits = 16;
-    // Passthrough input must remain a complete blob: AudioSystem gives MP3
-    // to dr_mp3 and RIFF/WAVE to dr_wav. It is never raw PCM for the vote.
-    if (s.pakFmt != 0) { s.format = 1; return; }
-    if (s.data && s.dataSize >= 44) {
-        SndRiffInfo ri;
-        if (SndRiffParse(s.data, s.dataSize, ri)) {
-            s.data      += ri.dataOff;
-            s.dataSize   = ri.dataSize;
-            s.sampleRate = ri.rate;
-            s.channels   = ri.channels;
-            s.bits       = ri.bits;
-            ++m_sndRiff;
-        }
-    }
-    // fmt = 2 was returned above with its complete blob preserved for the
-    // in-game decoder. Only normalized PCM reaches the byte-order path.
-    if (!s.data || s.dataSize == 0)  { s.format = 1; return; }
-
-    if (s.bits == 8 || SndIsKnown8bit(s.name, s.dataSize)) {
-        const u32 n = s.dataSize;
-        u8* out = new (std::nothrow) u8[n * 2];
-        if (!out) { s.format = 1; return; }
-        for (u32 k = 0; k < n; ++k) {
-            const int v = ((int)s.data[k] - 128) << 8;
-            out[k * 2 + 0] = (u8)(v & 0xFF);
-            out[k * 2 + 1] = (u8)((v >> 8) & 0xFF);
-        }
-        OwnedBuf* b = new (std::nothrow) OwnedBuf;
-        if (!b) { delete[] out; s.format = 1; return; }
-        b->data = out; b->next = m_owned; m_owned = b;
-        s.data = out;
-        s.dataSize = n * 2;
-        s.bits = 16;
-        ++m_snd8bit;
-    } else if (s.bits != 16) {
-        s.format = 1; return;
-    } else if (m_swapAll) {
-        SndSwap16InPlace(s.data, s.dataSize);
-        ++m_sndSwapped;
-    }
-    s.format = 0;
-
-#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
-    // XDK "Audio Data and Endianness": the 360 XAudio2 mixes BE — same
-    // final swap as the eager path (see NormalizeSounds pass 4).
-    if (s.format == 0 && s.bits == 16 && s.data && s.dataSize >= 2)
-        SndSwap16InPlace(s.data, s.dataSize);
-#endif
-}
-
-// Choose mid-size 16-bit sounds for the load-time mini-vote.
-void PakLoader::PickVoteCandidates()
-{
-    m_voteCount = 0;
-    for (int i = 0; i < m_numSounds && m_voteCount < 8; ++i) {
-        const PakLoadedSound& s = m_sounds[i];
-        if (s.pakFmt != 0) continue;                          // PCM only
-        if (s.bits != 16) continue;                           // vote only on 16-bit sounds
-        if (SndIsLiteralNoise(s.name)) continue;              // static loops abstain
-        if (SndIsKnown8bit(s.name, s.dataSize)) continue;
-        if (s.dataSize < 100000 || s.dataSize > 2000000) continue;
-        m_voteIdx[m_voteCount++] = i;
-    }
+    s.format = (!s.data || s.dataSize == 0) ? 1 : 0;
 }
 
 void PakLoader::EnsureTextureLoaded(int idx)
@@ -1380,7 +990,7 @@ void PakLoader::EnsureSoundLoaded(int idx)
     }
     b->data = buf; b->next = m_owned; m_owned = b;
     s.data = buf;
-    NormalizeOne(idx);
+    MarkRawOrEmpty(s);
     s.resident = true;
 #if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
     if (m_loadCs) LeaveCriticalSection((CRITICAL_SECTION*)m_loadCs);
@@ -1479,7 +1089,7 @@ bool PakLoader::LoadStreaming(const char* pakPath, void* device)
         m_sounds[i].name[63] = '\0';
         m_sounds[i].data = 0;                // lazy: read on first FindSound/Play
         m_sounds[i].dataSize = dataSize;
-        m_sounds[i].format = 1;              // until loaded+normalized
+        m_sounds[i].format = 1;              // until loaded (0 = raw blob)
         m_sounds[i].sampleRate = sr;
         m_sounds[i].channels = ch;
         m_sounds[i].bits = bits;  // v2: bit depth from pak
@@ -1488,24 +1098,9 @@ bool PakLoader::LoadStreaming(const char* pakPath, void* device)
         m_sounds[i].pakFmt = fmt;
     }
 
-    // ---- pak-wide PCM byte-order mini-vote (same probe as the eager
-    // path, but only a 4 KB window of a few mid-size sounds is read) ----
-    PickVoteCandidates();
-    int voteSwap = 0, voteNative = 0;
-    for (int v = 0; v < m_voteCount; ++v) {
-        const int i = m_voteIdx[v];
-        u32 win = m_sounds[i].dataSize;
-        if (win > 4096) win = 4096;
-        u8* winBuf = new (std::nothrow) u8[win];
-        if (winBuf && ReadAt(m_sounds[i].fileOff, win, winBuf)) {
-            const int r = SndPcmByteOrderVote(winBuf, win, 16); // vote sounds are 16-bit
-            if (r > 0) ++voteSwap;
-            else if (r == 0) ++voteNative;
-        }
-        delete[] winBuf;
-    }
-    m_swapAll = (voteSwap > voteNative) && voteSwap > 0;
-
+    // v2.190: decoder-first — no load-time byte-order vote: decoders
+    // produce platform-native PCM16. Sounds stay lazy (raw blobs on
+    // first Play).
     // v2.188: merge the mod overlay over the base tables BEFORE the
     // preload worker starts, so no ensure can race the table growth.
     // Overlay entries stay lazy (their own FILE*); a bad mod is
@@ -1519,11 +1114,9 @@ bool PakLoader::LoadStreaming(const char* pakPath, void* device)
                    overlayPath, m_overlayReplaced, m_overlayAdded);
     }
 
-    const char* sndTarget = "BE(360)";
-    printf("PakLoader: STREAMING '%s' (%.1f MB on disk, %d KB resident; %d tex lazy, %d snd lazy; vote %d/%d, target %s)\n",
+    printf("PakLoader: STREAMING '%s' (%.1f MB on disk, %d KB resident; %d tex lazy, %d snd lazy, decoder-first)\n",
            pakPath, (double)m_pakSize / (1024.0 * 1024.0),
-           (int)(dataOffset / 1024), m_numTextures, m_numSounds,
-           voteSwap, voteNative, sndTarget);
+           (int)(dataOffset / 1024), m_numTextures, m_numSounds);
 
     // ---- background preload worker (XDK only) ----
     // Off-Xbox there is no worker, no critical sections and no event:
