@@ -3,6 +3,30 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.181 — FNAF3: office, monitor and maintenance panel no longer overlap
+
+- **The office starts at pan 0, not 488.** The dump's scroll starts at world
+  (512,382) with a 1024 px viewport, so the left edge is 0; the port
+  hard-coded 488 and hid the left door. Both `ResetToTitle` and
+  `InitNightState` now start at 0 (clamp 0..976 unchanged).
+- **The monitor and panel are separate full-screen states, not overlays.**
+  `RenderMonitor` now goes through `RenderPanel` alone when the panel is open
+  (no feed/map underneath), and the GOT YOU 2 flash covers feed, frame and
+  map. Positions come from g742's runtime anchors: feed at (100,60), monitor
+  frame at (85,49), map at (590,298) — the last confirmed by opaque-pixel
+  template match against the original 1024×768 CAM09 capture. The frame
+  (img 75) is 99.5% opaque black, so it is drawn *behind* the feed.
+- **The maintenance cursor uses its dump hotspot** (36,15 → left 121), so it
+  no longer covers the first letter of the selected row; the panel keeps its
+  native 756×611 size at (37,154).
+- **`SCR_WAIT` goes straight to the office.** It called `StartNight` (back
+  through the night card) and then `RequestScreen(SCR_OFFICE)`, which faded
+  the card out for 1010 ms instead of showing it. The night state is now
+  armed in `SCR_WAIT` itself and the office is entered at once; the card has
+  already shown via `TickWhatDay`.
+- Verified offline: `offline fnaf3` renders office/monitor/vent-map/panel
+  against the real dump pixels; `beat all` passes with 0 failures.
+
 ## v2.180 — FNAF3: working vent seals and the complete scene chain
 
 - **Sealing a vent now really stops Springtrap.** The dump stores camera ids

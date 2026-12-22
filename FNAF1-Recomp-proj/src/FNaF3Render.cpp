@@ -478,8 +478,8 @@ void FNaF3Render::DrawHud(const FNaF3Game& game) {
 }
 
 // ---- monitor (feed + map + maintenance panel) ---------------------------
-// Screen-space layout (labeled console-port composition — the PC original
-// pans the world under a mouse cursor; the pad uses the fixed map):
+// Feed/frame positions come from g742's runtime create anchors; the map's
+// fixed position is confirmed against the original 1024x768 CAM09 capture.
 
 struct MapBtn { f32 x, y; };
 static const MapBtn kRoomBtn[10] = {           // dump world coords - (1570,396)
@@ -513,18 +513,32 @@ static const struct { i32 img; f32 x, y, w, h; } kVentArrows[] = {
     { 95, 277, 250, 21, 40 },
     { 96, 167, 119, 21, 40 }, { 96,  74,  47, 21, 40 }, { 96, 233,  76, 21, 40 },
 };
-static const f32 kMapX = 586.0f, kMapY = 299.0f;
+// Opaque-pixel match against the original CAM09 screenshot: map (590,298).
+static const f32 kMapX = 590.0f, kMapY = 298.0f;
 
 void FNaF3Render::RenderMonitor(const FNaF3Game& game, f32 time) {
     if (!m_batch || !m_pak) return;
 
-    // v2.105: the monitor view is a UI-layer screen — it is drawn OUTSIDE
-    // the office's perspective capture, so the feed stays flat while the
-    // room behind it bends (the office's 'Perspective' object lives on the
-    // scroll-control layer 2 and warps the room below it).
-    // the monitor frame (img 75) centered; the feed inside it
-    Draw(75, 204.0f, 44.0f, 873.0f, 679.0f, 0xFFFFFFFF);
+    // The maintenance screen is a separate state, not another overlay on
+    // the camera. In particular, do not leave the feed/map visible below it.
+    if (game.IsPanelOpen()) {
+        RenderPanel(game);
+        DrawHud(game);
+        return;
+    }
+
+    // Dump frame 3 g742 creates camera screen at (1555,411) relative to 00
+    // anchor 4 (-16,-16): its centre is (1539,395). Centring the 1024x768
+    // view there puts the 825x650 feed at (100,60). The 873x679 monitor,
+    // created at (2000,382) from the same anchor, lands at (85,49).
+    // FNaF3Module calls RenderMonitor INSTEAD OF RenderOffice, so no office
+    // pixels or perspective capture exist below this full-screen state.
     const i32 cam = game.GetYouIn();
+
+    // The monitor frame (img 75) is an almost fully opaque black screen
+    // (99.5% opaque) — it is the screen BEHIND the feed, not a border
+    // over it. Draw it first so the feed, map and HUD composite on top.
+    Draw(75, 85.0f, 49.0f, 873.0f, 679.0f, 0xFFFFFFFF);
 
     // the feed: shadow-Freddy overrides cams 02/10 (imgs 61/60); the room
     // cams draw the dump's own anim cell (FNaF3Game::FeedImg) fit inside the
@@ -561,30 +575,26 @@ void FNaF3Render::RenderMonitor(const FNaF3Game& game, f32 time) {
                 const f32 pw = (f32)pt->origWidth, ph = (f32)pt->origHeight;
                 if (pw >= 800.0f && ph >= 600.0f) {
                     // the full camera view (825x650) - the screen area
-                    Draw(cell, 228.0f, 58.0f, pw, ph, 0xFFFFFFFF);
+                    Draw(cell, 100.0f, 60.0f, pw, ph, 0xFFFFFFFF);
                 } else {
                     // a small overlay - centred on the screen area
-                    Draw(cell, 228.0f + (825.0f - pw) * 0.5f,
-                         58.0f + (650.0f - ph) * 0.5f, pw, ph, 0xFFFFFFFF);
+                    Draw(cell, 100.0f + (825.0f - pw) * 0.5f,
+                         60.0f + (650.0f - ph) * 0.5f, pw, ph, 0xFFFFFFFF);
                 }
             }
         }
     }
 
-    // the phantom feed overlays
+    // the phantom feed overlays (positions relative to the feed origin)
     if (game.GetPhBB() == 2 &&
         (cam == 1 || cam == 7 || cam == 9 || cam == 10))
-        Draw(70, 228.0f, 58.0f, 825.0f, 650.0f, 0xFFFFFFFF);
+        Draw(70, 100.0f, 60.0f, 825.0f, 650.0f, 0xFFFFFFFF);
     if (game.GetPhMangle() == 2 && cam == 4)
-        Draw(202, 560.0f, 280.0f, 167.0f, 206.0f, 0xFFFFFFFF);
+        Draw(202, 432.0f, 282.0f, 167.0f, 206.0f, 0xFFFFFFFF);
     if (game.GetPhChica() == 2 && cam == 7)
-        Draw(399, 320.0f, 60.0f, 646.0f, 654.0f, 0xFFFFFFFF);
+        Draw(399, 192.0f, 62.0f, 646.0f, 654.0f, 0xFFFFFFFF);
     if (game.GetPhPuppetRushT() > 0.0f)
         Draw(320, 240.0f, 0.0f, 800.0f, 768.0f, 0xFFFFFFFF);
-
-    // him in the monitor (GOT YOU 2 while watching, img 143 fullscreen)
-    if (game.IsBigScare() && game.GetSpringtrapRoom() == FNaF3Game::R3_GY2)
-        Draw(143, 0.0f, 0.0f, 1024.0f, 768.0f, 0xFFFFFFFF);
 
     // the feed static: the switch burst + the glitch flicker
     {
@@ -593,12 +603,15 @@ void FNaF3Render::RenderMonitor(const FNaF3Game& game, f32 time) {
         u32 alpha = 60u + (h % 50u);
         if (game.GetMoveStatic() > 0.0f)
             alpha = (u32)(120.0f + 135.0f * game.GetMoveStatic());
-        Draw(39, 228.0f, 58.0f, 825.0f, 650.0f, (alpha << 24) | 0xFFFFFFFFu);
+        Draw(39, 100.0f, 60.0f, 825.0f, 650.0f, (alpha << 24) | 0xFFFFFFFFu);
     }
 
-    // the map / vent map overlay
-    if (!game.IsPanelOpen()) RenderMap(game);
-    else                     RenderPanel(game);
+    RenderMap(game);
+
+    // GOT YOU 2 is its own fullscreen monitor state: it covers the feed,
+    // frame and map instead of leaving pieces of them visible through it.
+    if (game.IsBigScare() && game.GetSpringtrapRoom() == FNaF3Game::R3_GY2)
+        Draw(143, 0.0f, 0.0f, 1024.0f, 768.0f, 0xFFFFFFFF);
 
     // the vent-error blackout also darkens the monitor
     if (game.GetBlackoutAlpha() > 0.5f) {
@@ -685,12 +698,14 @@ void FNaF3Render::RenderMap(const FNaF3Game& game) {
 }
 
 void FNaF3Render::RenderPanel(const FNaF3Game& game) {
-    // the maintenance screen (img 734) + the dump's text rows at their
-    // instance points (frame 3, layer 4): audio 544 (206,357), camera 545
-    // (206,417), ventilation 555 (206,471), reboot all 594 (206,578),
-    // exit 600 (206,627); the error badges (img 601) at (506,362/418/475).
-    // The old eye-balled rows and the debug hint text are gone.
-    Draw(734, 160.0f, 300.0f, 720.0f, 430.0f, 0xFFFFFFFF);
+    // g742 creates screen2 at (552,780) relative to 00 anchor 4 (-16,-16).
+    // Its (499,610) hotspot puts the native 756x611 panel at (37,154).
+    // Keep that size: the old 720x430 stretch both distorted the panel and
+    // misaligned it with the dump's text rows below.
+    DrawNat(734, 37.0f, 154.0f, 0xFFFFFFFF);
+    // text rows at their instance points (frame 3, layer 4): audio 544
+    // (206,357), camera 545 (206,417), ventilation 555 (206,471), reboot all
+    // 594 (206,578), exit 600 (206,627); error badges 601 at 506,362/418/475.
     static const struct { i32 img; f32 y; i32 meter; } kRows[5] = {
         { 544, 357.0f, 0 },   // audio devices   (img 544)
         { 545, 417.0f, 0 },   // camera devices
@@ -707,8 +722,11 @@ void FNaF3Render::RenderPanel(const FNaF3Game& game) {
         }
         DrawNat(kRows[i].img, 206.0f, kRows[i].y, tint);
     }
-    // the cursor (img 596) beside the selected row
-    DrawNat(596, 166.0f, kRows[game.GetPanelCursor() - 1].y + 4.0f, 0xFFFFFFFF);
+    // the cursor (img 596) beside the selected row — the dump's instance
+    // is hotspot-anchored (x 157, hotX 36 -> left 121; y 380, hotY 15 ->
+    // top 365 for the audio row), so it ends 12 px before the text at 206
+    // instead of covering the first letter.
+    DrawNat(596, 121.0f, kRows[game.GetPanelCursor() - 1].y + 8.0f, 0xFFFFFFFF);
     // the error icons (img 601) in the dump's own slots
     if (game.GetAudioMeter()  <= -10) DrawNat(601, 506.0f, 362.0f, 0xFFFFFFFF);
     if (game.GetCameraMeter() <= -10) DrawNat(601, 506.0f, 418.0f, 0xFFFFFFFF);

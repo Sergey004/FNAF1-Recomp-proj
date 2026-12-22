@@ -136,7 +136,7 @@ void FNaF3Game::ResetToTitle() {
     m_beat5 = false;
     m_cine = 0;
     m_saveDirty = false;
-    m_pan = 488.0f;
+    m_pan = 0.0f;
     // v2.63: the persisted progression + minigame flags
     m_beat6 = false;
     m_goodend = false;
@@ -285,7 +285,7 @@ void FNaF3Game::InitNightState() {
     m_gotYouT = 0.0f;
     m_scareT = 0.0f;
     m_scareImg = 0;
-    m_pan = 488.0f;
+    m_pan = 0.0f;
 }
 
 // ------------------------------------------------------------
@@ -498,11 +498,16 @@ void FNaF3Game::Tick(f32 dt, const FNaF3Inputs& in) {
             break;
 
         case SCR_WAIT:
-            // frame 7: 100 ms black -> office (slot 0)
+            // frame 7: 100 ms black -> office (slot 0). The night card
+            // (SCR_NIGHTSTART) has already shown by the time we get here, so
+            // the night state is armed now and the office is entered at
+            // once — going back through SCR_NIGHTSTART here would restart
+            // the card and fade it out for 1010 ms instead of showing it.
             m_waitT += dt;
             if (m_waitT >= 0.1f) {
                 m_waitT = 0.0f;
-                StartNight(m_night < 1 ? 1 : m_night);
+                if (m_night < 1) m_night = 1;
+                InitNightState();
                 RequestScreen(SCR_OFFICE);
             }
             break;

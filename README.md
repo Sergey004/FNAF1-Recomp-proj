@@ -466,9 +466,9 @@ hashes are recorded in
 
 ## Disclaimer
 
-Unofficial fan reimplementation for personal console use. A legally purchased
-copy of the original game is required — all assets are extracted from it. Do
-not distribute the assets or built images. (In other words, Build it yourself)
+An unofficial fan-made mod for personal use on a console. A legally purchased
+copy of the original game is required—all resources were extracted from it. It is prohibited to
+distribute the assets or pre-built images containing them. (In other words, build it yourself.)
 
 ## For those who are against AI-generated code
 
