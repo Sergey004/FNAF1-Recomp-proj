@@ -59,6 +59,21 @@ private:
     void DrawCounterNat(int value, const int* strip, float fx, float fy, u32 color);
     void DrawWorld(int handle, float wx, float wy, float fw, float fh,
                    float pan, u32 color);
+    // v2.182: the flip-down screens as world objects inside RenderOffice
+    void DrawMonitorWorld(const FNaF3Game& game, float pan, f32 time);
+    void DrawMapLayer4(const FNaF3Game& game, float pan);
+    void DrawPanelLayer4(const FNaF3Game& game, float pan);
+    // v2.182: the cam map shared by the screen-space audit path
+    // (RenderMonitor) and the layer-4 world path (DrawMapLayer4)
+    typedef void (FNaF3Render::*MapDrawFn)(int, float, float, float, float, u32);
+    void DrawMapAt(const FNaF3Game& game, float ox, float oy, bool text,
+                   MapDrawFn draw);
+    // Sized draw wrappers for DrawMapAt: the screen-space path and the
+    // layer-4 world path (fw==0 = native-size plate)
+    void DrawMapScreen(int handle, float fx, float fy, float fw, float fh,
+                       u32 color);
+    void DrawMapWorld(int handle, float wx, float wy, float fw, float fh,
+                      u32 color);
     int  StaticFrame(f32 time) const;
     void RenderMap(const FNaF3Game& game);       // map overlay (screen space)
     // v2.69: the layer-4 night/hour HUD cluster (screen-fixed, per dump)
@@ -67,6 +82,7 @@ private:
     PakLoader*    m_pak;
     SpriteBatch*  m_batch;
     TextRenderer* m_text;
+    f32           m_mapPan;          // v2.182: pan for DrawMapWorld
 };
 
 } // namespace fnaf

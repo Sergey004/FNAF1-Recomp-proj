@@ -404,6 +404,22 @@ void FNaF3Render::RenderOffice(const FNaF3Game& game, f32 time) {
         DrawWorld(c.img, (f32)c.left, (f32)c.top, (f32)c.w, (f32)c.h, pan, 0xFFFFFFFF);
     }
 
+    // ---- the flip-down screens (layer 0, world objects) ----
+    // Frame 3 g742 creates "monitor" / "camera screen" / "screen2" as
+    // children of 00 anchor 4 at (0,0); the create offsets are relative
+    // to the anchor's hotspot point. Hotspots from FrameLayout:
+    //   monitor      img 75  873x679 hot (872,306) -> world (1128, 76)
+    //   camera screen img 104 825x650 hot (412,324) -> world (1143, 87)
+    //   screen2      img 734 756x611 hot (499,610) -> world (53, 170)
+    // They scroll and warp with the office (ScrollingIndependant=false,
+    // layer 0) and are created after the office art, so they draw on top
+    // of it. The office stays visible around them — the monitor only
+    // fills the view at pan 976 (g21's scroll >= 1488 raise gate), the
+    // panel only at pan 0 (g41's scroll <= 512 gate).
+    if (game.GetViewing() >= 2) DrawMonitorWorld(game, pan, time);
+    if (game.IsPanelOpen())
+        DrawWorld(734, 53.0f, 170.0f, 756.0f, 611.0f, pan, 0xFFFFFFFF);
+
     // v2.71: NO invented office static. The office frame's events carry no
     // fullscreen noise object at all — the only "static" is "smallstatic",
     // the MONITOR's feed noise, gated by its own alterable chain. The old
@@ -438,6 +454,24 @@ void FNaF3Render::RenderOffice(const FNaF3Game& game, f32 time) {
     // is FNAF1's pivot (-22 + 754/2) copied over, and it put the bend 32 px
     // above the middle, so the office looked over-twisted.
     m_batch->DrawPerspective(150.0f, 387.0f, 4.0f);
+
+    // Layer 4 (unwarped, world-scrolled): the cam map rides on the feed
+    // (map instance world (1770,560) -> top-left (1559,360)) and the
+    // panel's rows sit over screen2 at their FrameLayout world points.
+    // The meter messages (g293-298) show on the feed while viewing >= 2
+    // and the matching meter is <= -10.
+    if (game.GetViewing() >= 2) {
+        DrawMapLayer4(game, pan);
+        if (game.GetAudioMeter()  <= -10) DrawWorld(604, 1190.0f, 127.0f, 165.0f, 33.0f, pan, 0xFFFFFFFF);
+        if (game.GetCameraMeter() <= -10) DrawWorld(608, 1190.0f, 160.0f, 165.0f, 33.0f, pan, 0xFFFFFFFF);
+        if (game.GetVentMeter()   <= -10) DrawWorld(610, 1190.0f, 193.0f, 254.0f, 33.0f, pan, 0xFFFFFFFF);
+    }
+    if (game.IsPanelOpen()) DrawPanelLayer4(game, pan);
+
+    // GOT YOU 2 (the blackout scare) is a fullscreen layer-4 overlay over
+    // the whole office + raised screens.
+    if (game.IsBigScare() && game.GetSpringtrapRoom() == FNaF3Game::R3_GY2)
+        Draw(143, 0.0f, 0.0f, 1024.0f, 768.0f, 0xFFFFFFFF);
 
     DrawHud(game);
 
@@ -527,12 +561,13 @@ void FNaF3Render::RenderMonitor(const FNaF3Game& game, f32 time) {
         return;
     }
 
-    // Dump frame 3 g742 creates camera screen at (1555,411) relative to 00
-    // anchor 4 (-16,-16): its centre is (1539,395). Centring the 1024x768
+    // Dump frame 3 g741 creates camera screen at (1555,411) relative to
+    // 00 anchor 4 (0,0): its centre is (1539,395). Centring the 1024x768
     // view there puts the 825x650 feed at (100,60). The 873x679 monitor,
     // created at (2000,382) from the same anchor, lands at (85,49).
-    // FNaF3Module calls RenderMonitor INSTEAD OF RenderOffice, so no office
-    // pixels or perspective capture exist below this full-screen state.
+    // v2.182: this is the OFFLINE audit's screen-space rendering of the
+    // raised monitor — the live module always goes through RenderOffice,
+    // which draws the same composition as world objects (DrawMonitorWorld).
     const i32 cam = game.GetYouIn();
 
     // The monitor frame (img 75) is an almost fully opaque black screen
@@ -606,7 +641,8 @@ void FNaF3Render::RenderMonitor(const FNaF3Game& game, f32 time) {
         Draw(39, 100.0f, 60.0f, 825.0f, 650.0f, (alpha << 24) | 0xFFFFFFFFu);
     }
 
-    RenderMap(game);
+    DrawMapAt(game, kMapX, kMapY, true,
+              (MapDrawFn)&FNaF3Render::DrawMapScreen);
 
     // GOT YOU 2 is its own fullscreen monitor state: it covers the feed,
     // frame and map instead of leaving pieces of them visible through it.
@@ -628,19 +664,170 @@ void FNaF3Render::RenderMonitor(const FNaF3Game& game, f32 time) {
     DrawBars();          // v2.104: the 4:3 pillarbox bars
 }
 
-void FNaF3Render::RenderMap(const FNaF3Game& game) {
+// v2.182: the raised camera monitor as world objects inside the office
+// capture (layer 0, ScrollingIndependant=false, parented to 00 anchor 4
+// at (0,0) in g741): monitor img 75 (2000,382) hot (872,306) -> top-left
+// (1128,76), 873x679; camera screen img 104 (1555,411) hot (412,324) ->
+// (1143,87), 825x650 — the feed cell. Both scroll and warp with the
+// office; the map and the meter messages ride layer 4 (see
+// DrawMapLayer4 / RenderOffice). The feed content mirrors RenderMonitor's
+// screen-space audit path, translated to world coordinates.
+void FNaF3Render::DrawMonitorWorld(const FNaF3Game& game, float pan, f32 time) {
+    DrawWorld(75, 1128.0f, 76.0f, 873.0f, 679.0f, pan, 0xFFFFFFFF);
+
+    const i32 cam = game.GetYouIn();
+    {
+        const i32 seq = game.FeedSeq(cam);
+        const i32 cell = FNaF3Game::ScreenCell(seq);
+        if (cell > 0) {
+            char pname[32];
+            Snprintf(pname, sizeof(pname), "img_%d", cell);
+            PakLoadedTexture* pt = m_pak ? m_pak->FindTexture(pname) : 0;
+            if (pt && pt->texture) {
+                const f32 pw = (f32)pt->origWidth, ph = (f32)pt->origHeight;
+                if (pw >= 800.0f && ph >= 600.0f) {
+                    // the full camera view (825x650) — the screen area
+                    DrawWorld(cell, 1143.0f, 87.0f, pw, ph, pan, 0xFFFFFFFF);
+                } else {
+                    // a small overlay — centred on the screen area
+                    DrawWorld(cell, 1143.0f + (825.0f - pw) * 0.5f,
+                              87.0f + (650.0f - ph) * 0.5f, pw, ph,
+                              pan, 0xFFFFFFFF);
+                }
+            }
+        }
+    }
+
+    // the phantom feed overlays (positions relative to the feed origin)
+    if (game.GetPhBB() == 2 &&
+        (cam == 1 || cam == 7 || cam == 9 || cam == 10))
+        DrawWorld(70, 1143.0f, 87.0f, 825.0f, 650.0f, pan, 0xFFFFFFFF);
+    if (game.GetPhMangle() == 2 && cam == 4)
+        DrawWorld(202, 1143.0f + 332.0f, 87.0f + 222.0f, 167.0f, 206.0f,
+                  pan, 0xFFFFFFFF);
+    if (game.GetPhChica() == 2 && cam == 7)
+        DrawWorld(399, 1143.0f + 92.0f, 87.0f + 2.0f, 646.0f, 654.0f,
+                  pan, 0xFFFFFFFF);
+    if (game.GetPhPuppetRushT() > 0.0f)
+        DrawWorld(320, 1143.0f + 140.0f, 87.0f, 800.0f, 768.0f, pan,
+                  0xFFFFFFFF);
+
+    // the feed static: the switch burst + the glitch flicker
+    {
+        u32 h = (u32)(int)(time * 9.0f) * 2654435761u + 9u;
+        h ^= h >> 13;  h *= 3266489917u;  h ^= h >> 16;
+        u32 alpha = 60u + (h % 50u);
+        if (game.GetMoveStatic() > 0.0f)
+            alpha = (u32)(120.0f + 135.0f * game.GetMoveStatic());
+        DrawWorld(39, 1143.0f, 87.0f, 825.0f, 650.0f, pan,
+                  (alpha << 24) | 0xFFFFFFFFu);
+    }
+}
+
+// v2.182: the maintenance panel's layer-4 rows, at their FrameLayout
+// world points (text rows 544/545/555/594/600, cursor 596, error badges
+// 601 — all layer 4, ScrollingIndependant=false). The screen2 frame
+// itself (img 734) is drawn as a layer-0 world object in RenderOffice;
+// this is the unwarped overlay over it. The reboot bar keeps the
+// screen-space audit layout (img 611 under the reboot-all row).
+void FNaF3Render::DrawPanelLayer4(const FNaF3Game& game, float pan) {
+    static const struct { i32 img; f32 y; } kRows[5] = {
+        { 544, 357.0f },   // audio devices   (img 544)
+        { 545, 417.0f },   // camera devices
+        { 555, 471.0f },   // ventilation
+        { 594, 578.0f },   // reboot all
+        { 600, 627.0f }    // exit
+    };
+    for (i32 i = 0; i < 5; ++i) {
+        u32 tint = 0xFFFFFFFF;
+        if (i < 3) {
+            const i32 m = (i == 0) ? game.GetAudioMeter()
+                        : (i == 1) ? game.GetCameraMeter() : game.GetVentMeter();
+            if (m <= -10) tint = 0xFF5050FF;               // the error rows
+        }
+        char pname[32];
+        Snprintf(pname, sizeof(pname), "img_%d", kRows[i].img);
+        PakLoadedTexture* pt = m_pak ? m_pak->FindTexture(pname) : 0;
+        if (!pt || !pt->texture) continue;
+        DrawWorld(kRows[i].img, 206.0f, kRows[i].y,
+                  (f32)pt->origWidth, (f32)pt->origHeight, pan, tint);
+    }
+    // the cursor (img 596) beside the selected row — the dump's instance
+    // is hotspot-anchored (x 157, hotX 36 -> left 121; y 380, hotY 15 ->
+    // top 365 for the audio row), so it ends 12 px before the text at 206
+    // instead of covering the first letter.
+    {
+        char pname[32];
+        Snprintf(pname, sizeof(pname), "img_596");
+        PakLoadedTexture* pt = m_pak ? m_pak->FindTexture(pname) : 0;
+        if (pt && pt->texture)
+            DrawWorld(596, 121.0f, kRows[game.GetPanelCursor() - 1].y + 8.0f,
+                      (f32)pt->origWidth, (f32)pt->origHeight, pan, 0xFFFFFFFF);
+    }
+    // the error icons (img 601) in the dump's own slots
+    {
+        char pname[32];
+        Snprintf(pname, sizeof(pname), "img_601");
+        PakLoadedTexture* pt = m_pak ? m_pak->FindTexture(pname) : 0;
+        if (pt && pt->texture) {
+            if (game.GetAudioMeter()  <= -10) DrawWorld(601, 506.0f, 362.0f, (f32)pt->origWidth, (f32)pt->origHeight, pan, 0xFFFFFFFF);
+            if (game.GetCameraMeter() <= -10) DrawWorld(601, 506.0f, 418.0f, (f32)pt->origWidth, (f32)pt->origHeight, pan, 0xFFFFFFFF);
+            if (game.GetVentMeter()   <= -10) DrawWorld(601, 506.0f, 475.0f, (f32)pt->origWidth, (f32)pt->origHeight, pan, 0xFFFFFFFF);
+        }
+    }
+    // the reboot progress bar (img 611) rides under the reboot-all row
+    // while it runs (panel-relative placement — the dump parks its marker
+    // object, so the bar spot is our layout, the ART is the dump's cell).
+    if (game.GetRebooting() != 0) {
+        const f32 w = 165.0f * (game.GetRebootProgress() / 10.0f);
+        DrawWorld(611, 206.0f, 520.0f, w, 24.0f, pan, 0xFFFFFFFF);
+    }
+}
+
+void FNaF3Render::DrawMapScreen(int handle, float fx, float fy, float fw,
+                                float fh, u32 color) {
+    if (fw == 0.0f) DrawNat(handle, fx, fy, color);
+    else           Draw(handle, fx, fy, fw, fh, color);
+}
+
+void FNaF3Render::DrawMapWorld(int handle, float wx, float wy, float fw,
+                               float fh, u32 color) {
+    // Native-size plates (fw==0) draw at their own world top-left through
+    // DrawWorld with the pak's native dims (DrawNat has no world variant).
+    if (fw == 0.0f) {
+        char name[32];
+        Snprintf(name, sizeof(name), "img_%d", handle);
+        PakLoadedTexture* t = m_pak ? m_pak->FindTexture(name) : 0;
+        if (!t || !t->texture || !m_batch) return;
+        DrawWorld(handle, wx, wy, (f32)t->origWidth, (f32)t->origHeight,
+                  m_mapPan, color);
+        return;
+    }
+    DrawWorld(handle, wx, wy, fw, fh, m_mapPan, color);
+}
+
+// v2.182: the cam map (room page 532 / vent page 626) with every plate,
+// button and pointer drawn through `draw` at an (x, y) origin — the
+// screen-space audit path (RenderMonitor) and the layer-4 world path
+// (DrawMapLayer4) share this builder, so the map cannot drift between
+// the two renderings. The map base is 430x400; the vent hint's world
+// anchor is unverified, so the world path suppresses it with text==false.
+void FNaF3Render::DrawMapAt(const FNaF3Game& game, float ox, float oy,
+                            bool text, MapDrawFn draw) {
     const i32 sel = game.GetSelIdx();
+    // MapDrawFn is a member pointer; bind it once through this.
+    const MapDrawFn d = draw;
     if (!game.IsVentMap()) {
         // the room map: 10 cam buttons + labels, the toggle at the bottom
-        Draw(532, kMapX, kMapY, 430.0f, 400.0f, 0xFFFFFFFF);
+        (this->*d)(532, ox, oy, 430.0f, 400.0f, 0xFFFFFFFF);
         for (i32 i = 0; i < 10; ++i) {
             const u32 tint = (sel == i) ? 0xFF50A0FF : 0xFFFFFFFF;
-            Draw(81, kMapX + kRoomBtn[i].x, kMapY + kRoomBtn[i].y, 60.0f, 40.0f, tint);
-            Draw(83 + i, kMapX + kRoomBtn[i].x + 14.0f, kMapY + kRoomBtn[i].y + 8.0f,
-                 29.0f, 25.0f, 0xFFFFFFFF);
+            (this->*d)(81, ox + kRoomBtn[i].x, oy + kRoomBtn[i].y, 60.0f, 40.0f, tint);
+            (this->*d)(83 + i, ox + kRoomBtn[i].x + 14.0f, oy + kRoomBtn[i].y + 8.0f,
+                       29.0f, 25.0f, 0xFFFFFFFF);
         }
-        Draw(426, kMapX + 190.0f, kMapY + 355.0f, 50.0f, 30.0f,
-             (sel == 15) ? 0xFF50A0FF : 0xFFFFFFFF);     // the toggle button
+        (this->*d)(426, ox + 190.0f, oy + 355.0f, 50.0f, 30.0f,
+                   (sel == 15) ? 0xFF50A0FF : 0xFFFFFFFF);     // the toggle button
     } else {
         // the vent map: the dump's map object seq 12 frame 0 = img 626 (the
         // blue vent maze, YOU baked in); the 5 vent bars (img 609, GRAY art)
@@ -648,35 +835,35 @@ void FNaF3Render::RenderMap(const FNaF3Game& game) {
         // [609] the sealed bar, seq 12 = [531] the green open bar); the
         // cam plates 613/614/617/619/621 = "CAM 11".."CAM 15"; the white
         // triangles = the vent-entrance pointers (arrow 1..7 instances)
-        Draw(626, kMapX, kMapY, 430.0f, 400.0f, 0xFFFFFFFF);
+        (this->*d)(626, ox, oy, 430.0f, 400.0f, 0xFFFFFFFF);
         for (i32 i = 0; i < 5; ++i) {
             const i32 ventCam = 11 + i;
             const u32 tint = (sel == i) ? 0xFF50A0FF : 0xFFFFFFFF;
-            Draw(kVentLabelImg[i], kMapX + kVentBtn[i].x + kVentLabel[i].x,
-                 kMapY + kVentBtn[i].y + kVentLabel[i].y, 30.0f, 25.0f, tint);
+            (this->*d)(kVentLabelImg[i], ox + kVentBtn[i].x + kVentLabel[i].x,
+                       oy + kVentBtn[i].y + kVentLabel[i].y, 30.0f, 25.0f, tint);
             // the vent bar: sealed = RED tint, open = GREEN tint (img 609
             // is gray — the dump's vent objects flip seq 0 [609] / seq 12
             // [531] per the seal state; one gray art + tints)
             const u32 mt = (game.GetSealedVent() == ventCam) ? 0xFFFF5959 : 0xFF59FF66;
-            Draw(609, kMapX + kVentMark[i].x, kMapY + kVentMark[i].y, 40.0f, 27.0f, mt);
+            (this->*d)(609, ox + kVentMark[i].x, oy + kVentMark[i].y, 40.0f, 27.0f, mt);
         }
         for (size_t a = 0; a < sizeof(kVentArrows) / sizeof(kVentArrows[0]); ++a)
-            Draw(kVentArrows[a].img, kMapX + kVentArrows[a].x,
-                 kMapY + kVentArrows[a].y, kVentArrows[a].w, kVentArrows[a].h,
-                 0xFFFFFFFF);
-        Draw(426, kMapX + 190.0f, kMapY + 355.0f, 50.0f, 30.0f,
-             (sel == 15) ? 0xFF50A0FF : 0xFFFFFFFF);
+            (this->*d)(kVentArrows[a].img, ox + kVentArrows[a].x,
+                       oy + kVentArrows[a].y, kVentArrows[a].w, kVentArrows[a].h,
+                       0xFFFFFFFF);
+        (this->*d)(426, ox + 190.0f, oy + 355.0f, 50.0f, 30.0f,
+                   (sel == 15) ? 0xFF50A0FF : 0xFFFFFFFF);
         // the sealing progress bar (img 611) while a seal is armed
         if (game.GetSealTarget() != 0 && game.GetSealDuration() > 0.0f) {
             const f32 w = 165.0f * (game.GetSealProgress() / game.GetSealDuration());
-            Draw(611, kMapX + 130.0f, kMapY + 300.0f, w, 30.0f, 0xFFFFFFFF);
+            (this->*d)(611, ox + 130.0f, oy + 300.0f, w, 30.0f, 0xFFFFFFFF);
         }
         // v2.99: the dump's own vent-map hint (the frame's String object —
         // "To seal a vent, double-click the vent cam button."), shown while
         // the vent map is up; the port font stands in for the TTF
         // v2.138: FNAF3's own UI face is 5Computers In Love (10 of the 15
         // font-bank entries) - the hint uses it.
-        if (m_text) {
+        if (text && m_text) {
             FaceScope fs(m_text, FontFace::ComputersInLove);
             m_text->DrawText((int)((350.0f * kScale + kOffsetX)), (int)(398.0f * kScale),
                              "To seal a vent, double-click", 0xFFFFFFFF);
@@ -688,13 +875,23 @@ void FNaF3Render::RenderMap(const FNaF3Game& game) {
     // "play text" img 366 / "toggle text" img 431 (room map) and "seal vent
     // text" img 80 (vent map), parked next to our toggle button (the dump
     // sits them beside its own, at (1461..1508, 625..640) world space).
-    if (game.IsVentMap()) DrawNat(80,  kMapX + 10.0f, kMapY + 362.0f, 0xFFFFFFFF);
+    // fw==0 marks these native-size plates for the world draw; the
+    // screen-space path draws them at native size too.
+    if (game.IsVentMap()) (this->*d)(80, ox + 10.0f, oy + 362.0f, 0.0f, 0.0f, 0xFFFFFFFF);
     else {
-        DrawNat(366, kMapX +  10.0f, kMapY + 338.0f, 0xFFFFFFFF);
-        DrawNat(431, kMapX + 250.0f, kMapY + 362.0f, 0xFFFFFFFF);
+        (this->*d)(366, ox + 10.0f, oy + 338.0f, 0.0f, 0.0f, 0xFFFFFFFF);
+        (this->*d)(431, ox + 250.0f, oy + 362.0f, 0.0f, 0.0f, 0xFFFFFFFF);
     }
+}
 
-    DrawBars();          // v2.104: the 4:3 pillarbox bars
+void FNaF3Render::DrawMapLayer4(const FNaF3Game& game, float pan) {
+    // The map is a layer-4 world object: instance (1770,560) hot (211,200)
+    // -> top-left (1559,360), ScrollingIndependant=false. Draw it through
+    // the world-sized draw; the native-size plates (fw==0) use DrawNat.
+    m_mapPan = pan;
+    DrawMapAt(game, 1559.0f, 360.0f, false,
+              (MapDrawFn)&FNaF3Render::DrawMapWorld);
+    m_mapPan = 0.0f;
 }
 
 void FNaF3Render::RenderPanel(const FNaF3Game& game) {

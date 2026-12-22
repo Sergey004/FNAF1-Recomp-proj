@@ -144,8 +144,12 @@ void FNaF3Module::Render() {
         case FNaF3Game::SCR_TITLE:      m_render.RenderTitle(m_game, m_time); break;
         case FNaF3Game::SCR_NIGHTSTART: m_render.RenderNightStart(m_game.GetNight(), m_game.GetCardTimer()); break;
         case FNaF3Game::SCR_OFFICE:
-            if (m_game.GetViewing() != 0) m_render.RenderMonitor(m_game, m_time);
-            else                          m_render.RenderOffice(m_game, m_time);
+            // v2.182: the monitor and the maintenance panel are flip-down
+            // world objects in the office (layer 0, warping with the
+            // panorama), so the office renders unconditionally and raises
+            // them when their state says so — no separate full-screen
+            // render of the monitor any more.
+            m_render.RenderOffice(m_game, m_time);
             if (m_game.GetScareTimer() > 0.0f) m_render.DrawAttack(m_game);
             break;
         case FNaF3Game::SCR_STATIC6:    m_render.RenderStaticDeath(m_time); break;

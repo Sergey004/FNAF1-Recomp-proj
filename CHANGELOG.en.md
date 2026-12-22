@@ -3,6 +3,33 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.182 — FNAF3: the monitor and maintenance panel are flip-down world objects
+
+- **Both screens now render inside the office's 2000×768 world, not as
+  full-screen states.** Frame 3 g741 creates `monitor`, `camera screen` and
+  `screen2` as children of `00 anchor 4` (hotspot (0,0)), all layer 0,
+  `ScrollingIndependant=false`: create (2000,382) / hotspot (872,306) →
+  world top-left (1128,76) for the 873×679 monitor frame; (1555,411) /
+  (412,324) → (1143,87) for the 825×650 feed; (552,780) / (499,610) →
+  (53,170) for the 756×611 panel. They scroll and warp with the office,
+  drawn after the office art. `FNaF3Module` always renders `RenderOffice`;
+  `RenderMonitor`/`RenderPanel` remain as the offline audit's screen-space
+  composition.
+- **Layer 4 rides the world, not the screen.** The cam map (instance
+  (1770,560), hotspot (211,200) → top-left (1559,360)) and the panel's
+  rows/badges/cursor draw unwarped through `DrawWorld`; the meter messages
+  (g293–298) show on the feed while viewing ≥ 2 and the matching meter is
+  ≤ -10. The map builder is shared by both paths.
+- **The raise gates follow the dump.** The monitor flips up only at pan
+  fully right (dump scroll ≥ 1488, g21) and the panel only at pan fully
+  left (scroll ≤ 512, g41); both drops are ungated, and the pan freezes
+  while either screen is up.
+- The beat-test FNAF3 strategy pans fully right before pressing RB.
+- Verified offline: `offline fnaf3` renders the office with the monitor
+  raised at pan 976 (map on layer 4, office visible at the edges) and the
+  panel at pan 0 (rows on layer 4 over screen2), plus the screen-space
+  audit frames; `beat all` passes with 0 failures.
+
 ## v2.181 — FNAF3: office, monitor and maintenance panel no longer overlap
 
 - **The office starts at pan 0, not 488.** The dump's scroll starts at world

@@ -640,7 +640,10 @@ void FNaF3Game::TickOffice(f32 dt, const FNaF3Inputs& in) {
     }
 
     // ---- office pan (dump scroll moves +-8/frame = 480 px/s) ----
-    if (m_viewing == 0 && m_gotYou == 0)
+    // The pan freezes while a screen is up: the dump's pan groups
+    // (g17-g19) require viewing == 0, and the panel is a raised screen
+    // too, so it freezes the pan as well.
+    if (m_viewing == 0 && !m_panelOpen && m_gotYou == 0)
         m_pan += in.lookDir * 480.0f * dt;
     if (m_pan < 0.0f)   m_pan = 0.0f;
     if (m_pan > 976.0f) m_pan = 976.0f;
@@ -649,10 +652,16 @@ void FNaF3Game::TickOffice(f32 dt, const FNaF3Inputs& in) {
     // (the extras "nocams" key) keeps the monitor down ----
     // v2.171: the controls follow the SCREENS' sides: the maintenance
     // panel is the LEFT screen (LB), the camera monitor is the RIGHT one
-    // (RB) — the port draws the panel at x=160 and the map/feed at x=586.
-    // The map's room/vent page toggle moved to Y (it was RB).
+    // (RB). The map's room/vent page toggle moved to Y (it was RB).
+    // The screens are physical flip-down objects in the 2000-px world
+    // (frame 3 g741, parented to 00 anchor 4): the camera monitor sits on
+    // the RIGHT wall and its lever ("flip it out") is clickable only at
+    // scroll >= 1488 (g21) — pan fully right; the panel sits on the LEFT
+    // wall and its lever only at scroll <= 512 (g41) — pan fully left.
+    // Both gates are on the RAISE only; dropping a raised screen works
+    // from any pan.
     if (in.rbPressed && m_frozen <= 0.0f && m_gotYou == 0 && !m_noCams) {
-        if (m_viewing == 0) {
+        if (m_viewing == 0 && m_pan >= 975.0f) {
             m_viewing = 2;
             // v2.170: g30 — the monitor feed carries a static loop on
             // channel 3 (its volume in the dump follows the static's own
@@ -691,12 +700,17 @@ void FNaF3Game::TickOffice(f32 dt, const FNaF3Inputs& in) {
         if (!m_mapVent) m_sealTarget = 0;   // g449: toggling off cancels
     }
 
-    // ---- maintenance panel (LB — the LEFT screen; the port draws the
-    // panel at x=160 and the camera monitor/map at x=586) ----
-    if (m_viewing != 0 && in.lbPressed) {
-        m_panelOpen = !m_panelOpen;
-        if (m_panelOpen) { m_panelCursor = 1; m_rebooting = 0; }
-        else             { m_rebooting = 0; SfxStop("snd_wait"); }
+    // ---- maintenance panel (LB — the LEFT screen) ----
+    // The panel is its own flip-down screen on the left wall: g41 raises
+    // it at scroll <= 512 (pan fully left) and does not gate on the camera
+    // monitor, so LB works with the monitor down too. The CLOSE is
+    // ungated (cursor row 5 / A).
+    if (in.lbPressed) {
+        if (!m_panelOpen && m_pan <= 1.0f) {
+            m_panelOpen = true; m_panelCursor = 1; m_rebooting = 0;
+        } else if (m_panelOpen) {
+            m_panelOpen = false; m_rebooting = 0; SfxStop("snd_wait");
+        }
     }
     if (m_panelOpen) {
         if (in.upPressed)   { m_panelCursor = m_panelCursor > 1 ? m_panelCursor - 1 : 5; Sfx("snd_select", false, 8, 60); }
