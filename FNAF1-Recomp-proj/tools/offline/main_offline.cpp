@@ -534,15 +534,11 @@ static void RunFNaF4(Driver& d) {
         d.batch->WritePPM((d.out + "/f4_08_demo.ppm").c_str());
     }
     {
-        // walk the typewriter to mid-line of line 3 (yellow plush voice),
-        // so the shot shows the colored script on the box plate
+        // v2.187: no typewriter in the dump — the counter swaps whole
+        // strings at 3/6/9... s. Let ~7 s elapse so the shot shows the
+        // whole grey line 2 on the box plate.
         FNaF4Inputs ine;
-        for (int i = 0; i < 60; ++i) g.TickEnding(1.0f/60.0f, ine);
-        ine.aPressed = true; g.TickEnding(1.0f/60.0f, ine); ine.aPressed = false;  // finish line 1
-        ine.aPressed = true; g.TickEnding(1.0f/60.0f, ine); ine.aPressed = false;  // -> line 2
-        ine.aPressed = true; g.TickEnding(1.0f/60.0f, ine); ine.aPressed = false;  // finish 2
-        ine.aPressed = true; g.TickEnding(1.0f/60.0f, ine); ine.aPressed = false;  // -> line 3
-        for (int i = 0; i < 80; ++i) g.TickEnding(1.0f/60.0f, ine);
+        for (int i = 0; i < 420; ++i) g.TickEnding(1.0f/60.0f, ine);
         FrameSetup(d); r.RenderEnding(g);
         d.batch->WritePPM((d.out + "/f4_09_ending.ppm").c_str());
     }

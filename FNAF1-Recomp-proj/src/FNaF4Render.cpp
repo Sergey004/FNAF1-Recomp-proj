@@ -1001,18 +1001,13 @@ void FNaF4Render::RenderEnding(const FNaF4Game& game) {
         FaceScope fs(m_text, FontFace::BookAntiqua);
         const i32 row = game.GetEndLine();
         const char* line = Fnaf4EndLineText(row);
-        if (line) {
-            const i32 n = game.GetEndLetters();
-            char buf[96];
-            i32 i = 0;
-            for (const char* c = line; *c && i < n && i < 90; ++c, ++i)
-                buf[i] = *c;
-            buf[i] = '\0';
-            F4DrawText(m_text, 160.0f, 120.0f, buf, Fnaf4EndLineColor(row));
-            // the arrow shows only when the line finished typing
-            const int len = (int)strlen(line);
-            if (n >= len) DrawNat(1084, 900.0f, 200.0f, 0xFFFFFFFF);
-        }
+        if (line)
+            // v2.187: whole string, instantly — the dump's groups 21-35
+            // set the talk box to the full line when the counter bumps.
+            F4DrawText(m_text, 160.0f, 120.0f, line, Fnaf4EndLineColor(row));
+        // the arrow shows while the counter runs (the dump's g6/g7 show it
+        // when "Active 3" is hidden, hide it when it is visible)
+        DrawNat(1084, 900.0f, 200.0f, 0xFFFFFFFF);
     }
 
     DrawBars();          // v2.104: the 4:3 pillarbox bars

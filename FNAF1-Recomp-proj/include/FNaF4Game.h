@@ -274,9 +274,9 @@ public:
     bool CheatMadFreddy()        const { return m_madFreddy; }
     bool CheatInstaFoxy()        const { return m_instaFoxy; }
     bool CheatAllNightmare()     const { return m_allNightmare; }
-    // v2.67: the ending typewriter (frame 13 "talk box" Text object)
+    // v2.67: the ending talk box (frame 13, "text" counter -> whole
+    // strings; v2.187: no letter-by-letter typing in the dump)
     i32  GetEndLine()            const { return m_endLine; }    // script row
-    i32  GetEndLetters()         const { return m_endLetters; } // typed so far
 
     // the minigame entry points (the office/extras call these)
     void StartMinigame(i32 game, bool fromExtras);
@@ -437,9 +437,8 @@ private:
     f32    m_goT;
     f32    m_endT;
     i32    m_endLine;
-    f32    m_endLetterT;
-    i32    m_endLetters;    // letters typed so far on the current line (v2.67)
-    i32    m_endTick;       // v2.74: the ending's 1 s text counter (every 3rd = a line)
+    f32    m_endLetterT;    // the 1 s "text counter" step accumulator
+    i32    m_endTick;       // 1 s steps since the last line swap (v2.187)
     bool   m_saveDirty;      // the module writes fn4 when this flips
     bool   m_ptFlashPrev;    // the minigame flash edge
     f32    m_lockLid;        // the lockbox lid animation 0..2

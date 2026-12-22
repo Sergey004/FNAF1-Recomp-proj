@@ -140,7 +140,6 @@ void FNaF4Game::ResetToTitle() {
     // (the harness caught it: nights 2/3/4/7 died 0.9 s in).
     m_freddyCounter = 0;
     m_endTick = 0;
-    m_endLetters = 0;
     m_saveDirty = false;
     m_ptFlashPrev = false;
     m_lockLid = 0.0f;
@@ -667,7 +666,7 @@ void FNaF4Game::TickNightWin(f32 dt, const FNaF4Inputs& in) {
             Sfx("snd_Deep_Ambience_With_Sc", true, 1, 15);
         } else if (played == 6) {
             RequestScreen(SCR_ENDING);                    // g20: the ending
-            m_endT = 0.0f; m_endLine = 0; m_endLetterT = 0.0f; m_endLetters = 0;
+            m_endT = 0.0f; m_endLine = 0; m_endLetterT = 0.0f; m_endTick = 0;
         } else if (played == 7) {
             // g21: the lockbox (the challenge-mode variant, g22, goes to
             // the title — the port has no separate challenge flag).
@@ -1202,31 +1201,35 @@ u32 Fnaf4EndLineColor(i32 row) {
 void FNaF4Game::TickEnding(f32 dt, const FNaF4Inputs& in) {
     m_endT += dt;
     m_endLetterT += dt;
-    if (m_endLine < 8) {
-        const char* line = Fnaf4EndLineText(m_endLine);
-        const i32 len = line ? (i32)strlen(line) : 0;
-        // v2.74: the dump's letter cadence is a 1000 ms periodic counter
-        // (frame 13 groups 8/12-19) and every THIRD tick is the next line.
-        if (m_endLetterT >= 1.0f) {
-            m_endLetterT -= 1.0f;
-            m_endTick = (m_endTick + 1) % 3;
-            if (m_endTick == 0) {
-                if (m_endLetters < len) m_endLetters += 1;   // type one more
-            } else {
-                m_endLine += 1;                             // every third tick
-                m_endLetters = 0;
-            }
+    // v2.187: the dump does NOT type the talk box letter by letter. The
+    // "text counter" advances every 1000 ms (g8) and, at 3/6/9/12/15/18/21
+    // (g12-17), bumps the "text" counter; groups 21-35 then set the talk
+    // box to the WHOLE next string instantly (and hide a plush on the
+    // even values, g28/g30/g32/g34). The port's old "1 letter every
+    // third tick" left the box empty or near-empty on screen. m_endTick
+    // counts the 1 s steps since the last line swap; the line advances
+    // at the group thresholds, first line at ~3 s, last at ~21 s.
+    if (m_endLetterT >= 1.0f) {
+        m_endLetterT -= 1.0f;
+        ++m_endTick;
+        static const i32 kAdvanceAt[7] = { 3, 6, 9, 12, 15, 18, 21 };
+        if (m_endLine < 7 && m_endTick >= kAdvanceAt[m_endLine]) {
+            ++m_endLine;
+            m_endTick = 0;
         }
     }
-    if (in.aPressed && m_endLine < 8) {                  // advance:
-        const char* line = Fnaf4EndLineText(m_endLine);
-        const i32 len = line ? (i32)strlen(line) : 0;
-        if (m_endLetters < len) m_endLetters = len;      // A = finish the line
-        else { m_endLine += 1; m_endLetters = 0; m_endLetterT = 0.0f; }
+    // Space/Ctrl/Enter (dump g9-11, require text > 0): skip to the next
+    // string instantly. A = advance (the pad's Space); B keeps the old
+    // port shortcut to the game-over frame.
+    if (in.aPressed && m_endLine < 7) {
+        ++m_endLine;
+        m_endTick = 0;
+        m_endLetterT = 0.0f;
     }
     // v2.74: the dump's ending ends at "text counter == 30" -> the GAME OVER
-    // frame (group 20), not the title.
-    if (m_endT >= 30.0f || in.bPressed || m_endLine >= 8) {
+    // frame (group 20), not the title. The last line rests on screen from
+    // ~21 s until the 30 s cap, as the dump's does.
+    if (m_endT >= 30.0f || in.bPressed) {
         SfxStop("snd_Deep_Ambience_With_Sc");
         RequestScreen(SCR_GAMEOVER);
         m_cardT = 0.0f;
