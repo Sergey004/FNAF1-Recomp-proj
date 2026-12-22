@@ -127,8 +127,11 @@ public:
     f32    GetClock()          const { return m_time; }
     Pos    GetPosition()       const { return m_pos; }
     bool   IsWalking()         const { return m_walkT > 0.0f; }
-    f32    GetWalkT()          const { return m_walkT; }         // 0.45..0
-    i32    GetWalkDir()        const { return m_walkDir; }       // art id
+    f32    GetWalkT()          const { return m_walkT; }         // dark cells left (6/30 or 7/30)
+    i32    GetWalkDir()        const { return m_walkDir; }       // dark anim: 0 left / 1 right / 2 bed
+    i32    GetWalkSide()       const { return m_walkSide; }      // 0 walk out / 1 walk back
+    bool   IsClosetCreaking()  const { return m_closetCreakT > 0.0f; }
+    f32    GetClosetCreakT()   const { return m_closetCreakT; }
     bool   Peeking()           const { return m_peeking; }
     bool   IsDoorShut(i32 side)const { return side == 0 ? m_leftShut : m_rightShut; }
     i32    GetListening()      const { return m_listening; }     // 0/1 left/2 right
@@ -301,9 +304,11 @@ private:
 
     // player
     Pos    m_pos;
-    f32    m_walkT;            // walk animation 0.45..0
-    i32    m_walkDir;          // dark-overlay art (45 left / 160 right / 57 bed)
+    f32    m_walkT;            // dark anim cells left (6/30 or 7/30)
+    i32    m_walkDir;          // dark-overlay anim: 0 left / 1 right / 2 bed
+    i32    m_walkSide;         // 0 walk out (dark fades in) / 1 walk back
     Pos    m_walkTo;
+    f32    m_closetCreakT;     // closetcreak cells left (11/30, g54)
     bool   m_peeking;
     bool   m_leftShut, m_rightShut;
     bool   m_prevLeftShut, m_prevRightShut;

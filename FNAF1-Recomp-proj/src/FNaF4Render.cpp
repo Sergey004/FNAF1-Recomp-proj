@@ -5,7 +5,9 @@
  * dump's animation tables: hall peeks 89/255 (shut doors 88/375), the
  * closet 422 with the Foxy stages 304/286/288/290 (Fredbear 266), the bed
  * 511 with the Freddy-counter states 492/805/806/807 (<=10), 423 (11-20),
- * 386 (21-30), 391 (>30), the walk darks 45/160/57 and the paranoia flash
+ * 386 (21-30), 391 (>30), the walk darks (the animations 45/46/48/49/50/51,
+ * 160/161/178/181/183/226, 57/56/55/54/53/52/121) + the closetcreak
+ * (121/147/149/150/151/153/155/156/202/203/204) and the paranoia flash
  * 99. Jumpscares: 450/487/620 (img 180's anims), the bedroom attacks
  * 592/358/368, the bite 642.
  */
@@ -266,17 +268,59 @@ void FNaF4Render::RenderBedroom(const FNaF4Game& game, f32 time, f32 pan) {
     // the hotspot (649,383)) — the port used (0,0).
     DrawWorld(16, 1.0f, 1.0f, 1300.0f, 768.0f, pan, 0xFFFFFFFF);
 
-    // the walk darks (the world-size overlays 45/57/160).
+    // the walk darks — the dump's real animations, NOT a single
+    // crossfaded still.  Each dark is a full-frame 1300x768 cell sequence
+    // at speed 50 (30 fps): "dark left" [45,46,48,49,50,51] fades the
+    // left band out (g17/g19), "dark right" [160,161,178,181,183,226]
+    // the right band (g18/g20), "dark center" [57,56,55,54,53,52,121]
+    // the centre (g87/g88).  The luminance check (left strip 61->0,
+    // right strip 63->0, centre 162->0) confirms the fade-in/fade-out
+    // reading: the darks only ever go DARKER.  A walk BACK (the player
+    // returns from the door/closet/bed) plays the same cells in REVERSE
+    // (the light comes back).  The dump's "carpet run" (1024x768, 30
+    // cells) plays after the dark on the same walk, but its cells are
+    // near-black at both ends with only a faint mid-walk lift — the
+    // dark alone carries the readable motion, so the port keeps the
+    // walk to the dark animation (the walkT is the dark's cell count).
     // v2.121: the dump puts them at (-649,-383) (the instance (0,0) minus
-    // the hotspot (649,383)) — NOT at (0,0). Their art carries the lit
-    // band at the image's own side ("dark left" is bright at the image's
-    // left), so the old offset put the lit band on the wrong side of the
-    // room: walking left left the left hall lit instead of dark.
+    // the hotspot (649,383)) — NOT at (0,0).
     if (game.IsWalking()) {
-        const f32 k = game.GetWalkT() / 0.45f;          // 1 -> 0
-        const u32 a = (u32)(255.0f * (k > 0.5f ? (1.0f - k) * 2.0f : k * 2.0f));
-        DrawWorld(game.GetWalkDir(), -649.0f, -383.0f, 1300.0f, 768.0f, pan,
-                  (a << 24) | 0x00FFFFFFu);
+        static const i32 kDarkLeft[6]   = { 45, 46, 48, 49, 50, 51 };
+        static const i32 kDarkRight[6]  = { 160, 161, 178, 181, 183, 226 };
+        static const i32 kDarkCenter[7] = { 57, 56, 55, 54, 53, 52, 121 };
+        const i32* seq; i32 n;
+        switch (game.GetWalkDir()) {
+            case 0:  seq = kDarkLeft;   n = 6; break;
+            case 1:  seq = kDarkRight;  n = 6; break;
+            default: seq = kDarkCenter; n = 7; break;
+        }
+        // elapsed cells: walkT counts DOWN from n/30, so the first cell
+        // shows at elapsed 0 and the last just before walkT hits 0.
+        const f32 elapsed = (f32)n / 30.0f - game.GetWalkT();
+        i32 idx = (i32)(elapsed * 30.0f);
+        if (idx < 0) idx = 0;
+        if (idx >= n) idx = n - 1;
+        if (game.GetWalkSide() == 1) idx = n - 1 - idx;  // walk back: reverse
+        DrawWorld(seq[idx], -649.0f, -383.0f, 1300.0f, 768.0f, pan,
+                  0xFFFFFFFFu);
+    }
+
+    // v2.185: the closetcreak (the dump's g41/g43 -> g54): after a
+    // closet walk-back the room brightens through the closetcreak cells
+    // [121,147,149,150,151,153,155,156,202,203,204] (11 cells @ 30 fps),
+    // each a full-frame 1300x768 image.  The centre luminance rises
+    // 0 -> 162 across them — the closet door opening back onto the lit
+    // centre view.
+    if (game.IsClosetCreaking()) {
+        static const i32 kCreak[11] = {
+            121, 147, 149, 150, 151, 153, 155, 156, 202, 203, 204
+        };
+        const f32 elapsed = (11.0f / 30.0f) - game.GetClosetCreakT();
+        i32 idx = (i32)(elapsed * 30.0f);
+        if (idx < 0) idx = 0;
+        if (idx >= 11) idx = 10;
+        DrawWorld(kCreak[idx], -649.0f, -383.0f, 1300.0f, 768.0f, pan,
+                  0xFFFFFFFFu);
     }
 
     // the flashlight peeks (full-frame art)

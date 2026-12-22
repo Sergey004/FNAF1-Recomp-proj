@@ -3,6 +3,25 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.185 — FNAF4: the walk darks are real animations, plus closetcreak
+
+- **The walk darks are cell sequences, not a crossfaded still.** "dark
+  left" [45,46,48,49,50,51], "dark right" [160,161,178,181,183,226] and
+  "dark center" [57,56,55,54,53,52,121] play at speed 50 (30 fps) — 6/6/7
+  cells. The luminance check (strips 61→0, 63→0, centre 162→0) confirms
+  the darks only ever go darker, so a walk BACK plays the same cells in
+  reverse. The walk timer is now the cell count (6/30 or 7/30 s), not a
+  flat 0.45 s guess.
+- **closetcreak** [121,147,149,150,151,153,155,156,202,203,204] (11 cells,
+  centre 0→162) plays when a closet walk-back ends at the centre
+  (dump g41/g43 → g54).
+- **"carpet run" deliberately stays out**: it plays right behind the dark
+  in the dump, but its cells are near-black at both ends with only a faint
+  mid-walk lift — the dark alone carries the readable motion.
+- Verified: `offline fnaf4` renders distinct mid-walk / walk-back /
+  closetcreak frames (`[walk] after A/B` diagnostics confirm the dark
+  sequences); `beat f4` passes (nights 1–6 + ending).
+
 ## v2.184 — FNAF3: hybrid screen control — buttons from any pan, plus the PC edge flips
 
 - **LB / RB raise their screens from ANY pan.** In the dump the flip is a

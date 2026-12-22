@@ -100,6 +100,9 @@ void FNaF4Game::ResetToTitle() {
     m_beat5 = false;
     m_pos = P_CENTER;
     m_walkT = 0.0f;
+    m_walkDir = 0;
+    m_walkSide = 0;
+    m_closetCreakT = 0.0f;
     m_peeking = false;
     m_leftShut = m_rightShut = false;
     m_listening = 0;
@@ -152,6 +155,8 @@ void FNaF4Game::InitNightState() {
     m_pos = P_CENTER;
     m_walkT = 0.0f;
     m_walkDir = 0;
+    m_walkSide = 0;
+    m_closetCreakT = 0.0f;
     m_peeking = false;
     m_leftShut = m_rightShut = false;
     m_prevLeftShut = m_prevRightShut = false;
@@ -1157,11 +1162,21 @@ void FNaF4Game::TickBedroom(f32 dt, const FNaF4Inputs& in) {
             // invented stage-3 flash kill.
             if (m_pos == P_CENTER && m_fredbearAI > 0 && m_fredbearNearT >= 10.0f)
                 TriggerJumpscare(358);
+            // v2.185: g54 — the closetcreak animation plays when a
+            // closet-walk ends at the centre (follow 37/38).
+            // v2.185: g41/g43 + g54 — the closetcreak animation (11
+            // cells, speed 50) plays when a closet walk-back ends at
+            // the centre.  Only the walk INTO the closet from the centre
+            // (m_walkDir == 1, side 1) qualifies: the CLOSET -> RIGHT
+            // leg is a "dark right" walk, not a closetcreak.
+            if (m_pos == P_CENTER && m_walkDir == 1 && m_walkSide == 1)
+                m_closetCreakT = 11.0f / 30.0f;  // 11 cells @ 30 fps
         }
     } else {
         bool walk = false;
         Pos to = m_pos;
         i32 dir = 0;
+        i32 side = 0;
         if (m_foxyGotYou) {
             // the forced flashlight: walking away or sleeping is fatal
             // (g44-46/257)
@@ -1169,18 +1184,21 @@ void FNaF4Game::TickBedroom(f32 dt, const FNaF4Inputs& in) {
                 TriggerJumpscare(642);
         // v2.175: the console layout — A walks to the doors/closet (the
         // chain LEFT <-> CENTER <-> CLOSET <-> RIGHT), B walks back, and
-        // the D-pad DOWN looks at the bed.
+        // the D-pad DOWN looks at the bed.  The direction ids are the
+        // dump's dark-overlay animations (v2.185): 0 = "dark left",
+        // 1 = "dark right", 2 = "dark center"; side 0 = walk out (the
+        // anim fades in), side 1 = walk back (the reversed anim).
         } else if (in.aPressed) {
-            if (m_pos == P_CENTER)      { to = P_CLOSET; dir = 160; walk = true; }
-            else if (m_pos == P_CLOSET) { to = P_RIGHT;  dir = 160; walk = true; }
-            else if (m_pos == P_LEFT)   { to = P_CENTER; dir = 160; walk = true; }
+            if (m_pos == P_CENTER)      { to = P_CLOSET; dir = 1; side = 0; walk = true; }
+            else if (m_pos == P_CLOSET) { to = P_RIGHT;  dir = 1; side = 0; walk = true; }
+            else if (m_pos == P_LEFT)   { to = P_CENTER; dir = 0; side = 1; walk = true; }
         } else if (in.bPressed) {
-            if (m_pos == P_CENTER)      { to = P_LEFT;   dir = 45;  walk = true; }
-            else if (m_pos == P_CLOSET) { to = P_CENTER; dir = 45;  walk = true; }
-            else if (m_pos == P_RIGHT)  { to = P_CLOSET; dir = 45;  walk = true; }
-            else if (m_pos == P_BED)    { to = P_CENTER; dir = 57;  walk = true; }
+            if (m_pos == P_CENTER)      { to = P_LEFT;   dir = 0; side = 0; walk = true; }
+            else if (m_pos == P_CLOSET) { to = P_CENTER; dir = 1; side = 1; walk = true; }
+            else if (m_pos == P_RIGHT)  { to = P_CLOSET; dir = 1; side = 1; walk = true; }
+            else if (m_pos == P_BED)    { to = P_CENTER; dir = 2; side = 1; walk = true; }
         } else if (in.downPressed && m_pos == P_CENTER) {
-            to = P_BED; dir = 57; walk = true;          // the D-pad down: the bed
+            to = P_BED; dir = 2; side = 0; walk = true;   // the D-pad down: the bed
         }
         // v2.176: the D-pad UP toggles the control-tips overlay (the PC
         // build hides its tips with a key; here it is the free UP key)
@@ -1188,10 +1206,20 @@ void FNaF4Game::TickBedroom(f32 dt, const FNaF4Inputs& in) {
         if (walk) {
             m_walkTo = to;
             m_walkDir = dir;
-            m_walkT = 0.45f;
+            m_walkSide = side;
+            // v2.185: the walk is the dark animation at speed 50
+            // (30 fps): 6 cells for dark left/right, 7 for dark center.
+            // The old flat 0.45 s was a guess; the dump's "carpet run"
+            // follows right behind the dark, so the dark alone is the
+            // walk the port shows (see FNaF4Render).
+            m_walkT = (dir == 2) ? (7.0f / 30.0f) : (6.0f / 30.0f);
             m_peeking = false;
             Sfx("snd_carpetrun1b", false, 5, 100);
         }
+    }
+    if (m_closetCreakT > 0.0f) {
+        m_closetCreakT -= dt;
+        if (m_closetCreakT < 0.0f) m_closetCreakT = 0.0f;
     }
 
     // ---- doors (the RT hold at the doors; creaks per g79-86/193-196) ----
