@@ -428,6 +428,9 @@ private:
 
     // cameras / monitor
     i32    m_viewing;        // 0 office, 2 monitor
+    bool   m_edgeRight;      // v2.184: false once the edge flip has fired
+                             // for the current visit to the right stop
+    bool   m_edgeLeft;       // v2.184: same for the left stop / panel
     i32    m_youIn;          // selected cam 1..15
     bool   m_mapVent;        // vent map toggled
     i32    m_selIdx;         // 0..14 buttons, 15 = toggle button

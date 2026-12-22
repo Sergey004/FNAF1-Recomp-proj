@@ -3,6 +3,27 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.184 — FNAF3: hybrid screen control — buttons from any pan, plus the PC edge flips
+
+- **LB / RB raise their screens from ANY pan.** In the dump the flip is a
+  mouse click on the lever (`flip it out`, layer 4 at world (1874,93)),
+  gated to scroll ≥ 1488 (g21) / scroll ≤ 512 (g41) — a click at the
+  stop. On a pad the direct button is now the primary trigger, so a vent
+  seal or a lure no longer costs a 2 s pan first. Drops stay ungated, as
+  in the dump.
+- **The PC edge trigger survives as a secondary one.** Driving the pan
+  onto a stop while the matching screen is down raises it automatically,
+  exactly as the lever click did. A latch (`m_edgeRight` / `m_edgeLeft`)
+  makes the edge fire once per stop and re-arms only after the pan leaves
+  a 64 px deadband; a manual raise or drop clears it. The pan still
+  freezes while a screen is up, so an edge-raised screen cannot slide.
+- **Edge latches start armed for the right stop only** — the pan begins
+  at the left stop with the panel down, and an armed left latch would pop
+  the panel open in the first office frame.
+- Verified offline: `offline fnaf3` renders the monitor at pan 976 and
+  the panel at pan 0 byte-identical to the pre-hybrid build (the edge
+  flips now raise them); `beat all` passes with 0 failures.
+
 ## v2.183 — FNAF3: the pan freezes with the screens up, and layer 4 is aligned
 
 - **The pan freezes while either screen is up** (dump g17–g19 require

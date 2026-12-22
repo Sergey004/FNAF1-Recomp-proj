@@ -248,6 +248,11 @@ void FNaF3Game::InitNightState() {
     m_shadowFeed = false;
 
     m_viewing = 0;
+    // The pan starts at the LEFT stop (m_pan = 0) with the panel down: arm
+    // only the right edge — an armed left edge would pop the panel open
+    // in the first office frame (v2.184).
+    m_edgeRight = true;
+    m_edgeLeft = false;
     m_youIn = 1;
     m_mapVent = false;
     m_selIdx = 0;
@@ -653,16 +658,53 @@ void FNaF3Game::TickOffice(f32 dt, const FNaF3Inputs& in) {
     // v2.171: the controls follow the SCREENS' sides: the maintenance
     // panel is the LEFT screen (LB), the camera monitor is the RIGHT one
     // (RB). The map's room/vent page toggle moved to Y (it was RB).
-    // The screens are physical flip-down objects in the 2000-px world
-    // (frame 3 g741, parented to 00 anchor 4): the camera monitor sits on
-    // the RIGHT wall and its lever ("flip it out") is clickable only at
-    // scroll >= 1488 (g21) — pan fully right; the panel sits on the LEFT
-    // wall and its lever only at scroll <= 512 (g41) — pan fully left.
-    // Both gates are on the RAISE only; dropping a raised screen works
-    // from any pan.
-    if (in.rbPressed && m_frozen <= 0.0f && m_gotYou == 0 && !m_noCams) {
-        if (m_viewing == 0 && m_pan >= 975.0f) {
+    // v2.184: HYBRID control. The dump's flip is a mouse click on the
+    // lever ("flip it out", layer 4 at world (1874,93)), gated to
+    // scroll >= 1488 (g21) / scroll <= 512 (g41) — a click at the stop.
+    // On a pad the direct button is the primary trigger: RB / LB raise
+    // from ANY pan, so a vent seal or lure does not cost a 2 s pan
+    // first. The PC edge trigger survives as a secondary one: driving
+    // the pan onto a stop while the matching screen is down raises it
+    // automatically, exactly as the lever click did. The latch
+    // (m_edgeRight / m_edgeLeft) makes the edge fire once per stop —
+    // it re-arms only after the pan leaves a 64 px deadband, and any
+    // manual raise or drop clears it. The pan freezes while a screen
+    // is up, so an edge-raised screen cannot slide.
+    const bool edgeReady = (m_frozen <= 0.0f && m_gotYou == 0 && !m_noCams
+                            && m_viewing == 0 && !m_panelOpen);
+    if (m_pan >= 976.0f) {
+        if (edgeReady && m_edgeRight) {
             m_viewing = 2;
+            m_edgeRight = false;
+            // v2.170: g30 — the monitor feed carries a static loop on
+            // channel 3 (its volume in the dump follows the static's own
+            // intensity and is clamped to 100 in practice); g29 plays the
+            // "stop" sample when the monitor goes back down.
+            Sfx("snd_static_sound", true, 3, 100);
+            // Phantom Foxy rolls on every monitor open (g722-725; night 2
+            // has no roll in the dump)
+            bool foxyRoll = false;
+            if (m_night == 1)      foxyRoll = (rand() % 1000) == 0;
+            else if (m_night == 3) foxyRoll = (rand() % 50) == 0;
+            else if (m_night == 4) foxyRoll = (rand() % 25) == 0;
+            else if (m_night >= 5) foxyRoll = (rand() % 10) == 0;
+            if (foxyRoll) { m_phFoxy = 1; m_foxyScareT = 0.0f; }
+        }
+    } else if (m_pan <= 912.0f) {
+        m_edgeRight = true;   // re-arm once the pan is off the right stop
+    }
+    if (m_pan <= 0.0f) {
+        if (edgeReady && m_edgeLeft) {
+            m_panelOpen = true; m_panelCursor = 1; m_rebooting = 0;
+            m_edgeLeft = false;
+        }
+    } else if (m_pan >= 64.0f) {
+        m_edgeLeft = true;    // re-arm once the pan is off the left stop
+    }
+    if (in.rbPressed && m_frozen <= 0.0f && m_gotYou == 0 && !m_noCams) {
+        if (m_viewing == 0) {
+            m_viewing = 2;
+            m_edgeRight = false;
             // v2.170: g30 — the monitor feed carries a static loop on
             // channel 3 (its volume in the dump follows the static's own
             // intensity and is clamped to 100 in practice); g29 plays the
@@ -702,13 +744,16 @@ void FNaF3Game::TickOffice(f32 dt, const FNaF3Inputs& in) {
 
     // ---- maintenance panel (LB — the LEFT screen) ----
     // The panel is its own flip-down screen on the left wall: g41 raises
-    // it at scroll <= 512 (pan fully left) and does not gate on the camera
-    // monitor, so LB works with the monitor down too. The CLOSE is
-    // ungated (cursor row 5 / A).
+    // it at scroll <= 512 (pan fully left), and it does not gate on the
+    // camera monitor, so LB works with the monitor down too. The CLOSE is
+    // ungated (cursor row 5 / A). v2.184: LB raises from ANY pan (the
+    // hybrid's direct trigger); the left-stop edge flip above is the
+    // PC lever equivalent.
     if (in.lbPressed) {
-        if (!m_panelOpen && m_pan <= 1.0f) {
+        if (!m_panelOpen) {
             m_panelOpen = true; m_panelCursor = 1; m_rebooting = 0;
-        } else if (m_panelOpen) {
+            m_edgeLeft = false;
+        } else {
             m_panelOpen = false; m_rebooting = 0; SfxStop("snd_wait");
         }
     }
