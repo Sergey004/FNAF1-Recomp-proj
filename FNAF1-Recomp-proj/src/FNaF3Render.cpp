@@ -114,16 +114,20 @@ void FNaF3Render::DrawCounterNat(int value, const int* strip, float fx, float fy
 
 void FNaF3Render::DrawWorld(int handle, float wx, float wy, float fw, float fh,
                             float pan, u32 color) {
+    // v2.183: the X scale follows the projection, not the fixed kScale —
+    // in the capture (layer 0) and on the layer-4 overlay drawn on the
+    // same world projection, a world unit is kStretchX px wide.
+    const f32 kScaleW = s_rawCapture ? kStretchX : kScale;
     const f32 sx = s_rawCapture ? ((wx - pan) * kStretchX)
                                 : ((wx - pan) * kScale + kOffsetX);
-    if (sx >= 1280.0f || sx + (fw * kScale) <= 0.0f) return;
+    if (sx >= 1280.0f || sx + (fw * kScaleW) <= 0.0f) return;
     char name[32];
     Snprintf(name, sizeof(name), "img_%d", handle);
     PakLoadedTexture* t = m_pak ? m_pak->FindTexture(name) : 0;
     if (!t || !t->texture || !m_batch) return;
     const f32 u1 = t->alignedWidth  ? (f32)t->origWidth  / (f32)t->alignedWidth  : 1.0f;
     const f32 v1 = t->alignedHeight ? (f32)t->origHeight / (f32)t->alignedHeight : 1.0f;
-    m_batch->Draw(t->texture, sx, (wy * kScale), (fw * kScale), (fh * kScale),
+    m_batch->Draw(t->texture, sx, (wy * kScale), (fw * kScaleW), (fh * kScale),
                   0.0f, 0.0f, u1, v1, color);
 }
 
@@ -460,6 +464,12 @@ void FNaF3Render::RenderOffice(const FNaF3Game& game, f32 time) {
     // panel's rows sit over screen2 at their FrameLayout world points.
     // The meter messages (g293-298) show on the feed while viewing >= 2
     // and the matching meter is <= -10.
+    // v2.183: draw layer 4 on the SAME world projection as the capture
+    // (s_rawCapture) — the map must stay registered with the warped feed
+    // and the rows with screen2, and the pan is frozen while a screen is
+    // up (FNaF3Game), so nothing can drift. The warp itself still touches
+    // only the layer-0 capture, as in the dump.
+    s_rawCapture = true;
     if (game.GetViewing() >= 2) {
         DrawMapLayer4(game, pan);
         if (game.GetAudioMeter()  <= -10) DrawWorld(604, 1190.0f, 127.0f, 165.0f, 33.0f, pan, 0xFFFFFFFF);
@@ -467,6 +477,7 @@ void FNaF3Render::RenderOffice(const FNaF3Game& game, f32 time) {
         if (game.GetVentMeter()   <= -10) DrawWorld(610, 1190.0f, 193.0f, 254.0f, 33.0f, pan, 0xFFFFFFFF);
     }
     if (game.IsPanelOpen()) DrawPanelLayer4(game, pan);
+    s_rawCapture = false;
 
     // GOT YOU 2 (the blackout scare) is a fullscreen layer-4 overlay over
     // the whole office + raised screens.
@@ -888,6 +899,8 @@ void FNaF3Render::DrawMapLayer4(const FNaF3Game& game, float pan) {
     // The map is a layer-4 world object: instance (1770,560) hot (211,200)
     // -> top-left (1559,360), ScrollingIndependant=false. Draw it through
     // the world-sized draw; the native-size plates (fw==0) use DrawNat.
+    // v2.183: RenderOffice sets s_rawCapture before calling this, so the
+    // map lands on the same world projection as the warped feed.
     m_mapPan = pan;
     DrawMapAt(game, 1559.0f, 360.0f, false,
               (MapDrawFn)&FNaF3Render::DrawMapWorld);

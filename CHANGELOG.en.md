@@ -3,6 +3,23 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.183 — FNAF3: the pan freezes with the screens up, and layer 4 is aligned
+
+- **The pan freezes while either screen is up** (dump g17–g19 require
+  `viewing == 0`; the panel freezes it too), and the raise gates stay as
+  in the dump — monitor at pan fully right (scroll ≥ 1488, g21), panel at
+  pan fully left (scroll ≤ 512, g41). The monitor, the cam map and the
+  panel rows therefore never drift against each other in play.
+- **Layer 4 now draws on the same world projection as layer 0** (`kStretchX`,
+  as inside the capture) instead of `kScale + kOffsetX`. The cam map and
+  the panel rows used to sit ~17% off in X from the monitor frame and
+  `screen2` they ride on; the warp itself still touches only the layer-0
+  capture, as in the dump. `DrawWorld`'s culling now uses the matching X
+  scale.
+- Verified offline: `offline fnaf3` renders the monitor at pan 976 and
+  the panel at pan 0 with the map and rows registered to their frames;
+  `beat all` passes with 0 failures.
+
 ## v2.182 — FNAF3: the monitor and maintenance panel are flip-down world objects
 
 - **Both screens now render inside the office's 2000×768 world, not as
