@@ -81,7 +81,8 @@ public:
         SCR_ENDING     = 12,  // frame 13: the typewriter dialogue
         SCR_TEST       = 13,  // frame 14: the test-room skip
         SCR_NJSCARE    = 14,  // frame 15: the nightmare jumpscare hold
-        SCR_BB         = 15   // frame 18: Fun with Balloon Boy
+        SCR_BB         = 15,  // frame 18: Fun with Balloon Boy
+        SCR_DEMO       = 16   // frame 16: the demo attract hold (100 s -> game over)
     };
 
     // the follow states (dump follow.alterable[0] values kept as comments)
@@ -139,6 +140,12 @@ public:
     // lanes (far = 0, near = 1; foxy counter 0..10; freddy counter 0..60+)
     i32    GetBonniePos()      const { return m_bonniePos; }
     i32    GetChicaPos()       const { return m_chicaPos; }
+    // v2.186: the "bonnie hide" / "Chica hide" arm (g34/g36 create them
+    // when the hall peek reaches follow 40/41; g182/g184 play the anim
+    // when the peek is held). The renderer plays the 16/20-cell sequence
+    // while Peeking() at the matching door.
+    bool   IsBonnieHideArmed() const { return m_bonnieBed; }
+    bool   IsChicaHideArmed()  const { return m_chicaBed; }
     bool   IsFoxyInCloset()    const { return m_foxyIn; }
     i32    GetFoxyLocation()   const { return m_foxyLoc; }   // FoxyLocation
     i32    GetClosetCounter()  const { return m_closetCounter; } // 0..10
@@ -166,9 +173,23 @@ public:
     i32    GetOptionSelected() const { return m_optionSelected; }
     i32    GetLastNight()      const { return m_lastNight; }
     bool   IsBeat5()           const { return m_beat5; }
+    bool   IsBeat6()           const { return m_beat6; }
+    bool   IsBeat8()           const { return m_beat8; }
     // v2.160: the extras' seventh animatronic ("Nightmare") is gated by
     // beat7 (the dump's frame 10 groups 93/94)
     bool   IsBeat7()           const { return m_beat7; }
+    // v2.186: the title's six challenge dots (INI s1..s6, frame 1 g57/g60-72)
+    i32    StarCount()         const {
+        return (m_s1?1:0)+(m_s2?1:0)+(m_s3?1:0)+(m_s4?1:0)+(m_s5?1:0)+(m_s6?1:0);
+    }
+    bool   IsStar(i32 i)       const {
+        switch (i & 7) {
+            case 1: return m_s1; case 2: return m_s2; case 3: return m_s3;
+            case 4: return m_s4; case 5: return m_s5; case 6: return m_s6;
+            default: return false;
+        }
+    }
+    bool   IsDemo()            const { return m_demo; }   // the frame-16 badge
 
     // ---- v2.64: the minigame / flow state (see FNaF4Game.cpp for the
     // dump digests). Plushtrap/BB share one engine: the 9-position hall
@@ -233,8 +254,9 @@ public:
 
     struct ExtrasState {
         i32  row;           // the dump's "selection" 0..9
-        i32  pick;          // the left/right viewer pick
-        void Clear() { row = 0; pick = 0; }
+        i32  pick;          // the dump's "left/right" viewer pick
+        i32  shadowStage;   // the shadow freddy plate (0/1, g95-96)
+        void Clear() { row = 0; pick = 0; shadowStage = 0; }
         ExtrasState() { Clear(); }
     };
 
@@ -245,7 +267,12 @@ public:
     i32  GetNightWinDigit(i32 i) const { return m_winDigit[i]; }   // 0 flicker,1 set
     i32  GetNightWinVal(i32 i)   const { return m_winVal[i]; }
     bool IsMinigamePlay()        const { return m_minigamePlay; }
+    bool CheatHouseMap()         const { return m_cheatHouseMap; }
     bool CheatFast()             const { return m_fastNights; }
+    bool CheatRadar()            const { return m_cheatRadar; }
+    bool CheatBlind()            const { return m_blindMode; }
+    bool CheatMadFreddy()        const { return m_madFreddy; }
+    bool CheatInstaFoxy()        const { return m_instaFoxy; }
     bool CheatAllNightmare()     const { return m_allNightmare; }
     // v2.67: the ending typewriter (frame 13 "talk box" Text object)
     i32  GetEndLine()            const { return m_endLine; }    // script row
@@ -253,6 +280,16 @@ public:
 
     // the minigame entry points (the office/extras call these)
     void StartMinigame(i32 game, bool fromExtras);
+    // v2.186: capture helper — stage the intro for game 0/1 without the
+    // hold timer (the offline audit renders RenderIntro both ways).
+    void StageIntro(i32 game) { m_pt.game = game; }
+    // v2.186: capture helpers — stage an extras row/pick and the beat
+    // flags without playing through the nights (the offline audit renders
+    // every extras row, locked and unlocked).
+    void StageExtras(i32 row, i32 pick) { m_ex.row = row; m_ex.pick = pick; }
+    void StageBeats(bool b6, bool b7, bool b8) {
+        m_beat6 = b6; m_beat7 = b7; m_beat8 = b8;
+    }
     void GoWhatNight(i32 night);
 
     // the fn4 save bridge (the module loads at boot, writes on the beats)
@@ -301,6 +338,8 @@ private:
     f32    m_hourClock;
     f32    m_cardT;
     f32    m_time;
+    f32    m_idleT;    // v2.186: title inactivity (30 s -> frame 16 demo)
+    bool   m_demo;     // v2.186: frame 1 g58 "DEMO" badge (set by the demo)
 
     // player
     Pos    m_pos;

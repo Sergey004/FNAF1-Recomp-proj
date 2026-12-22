@@ -144,8 +144,10 @@ static const F4CutInst kF4CutWorld[] = {
     { 1141, 3320, 2600, 572, 32 },
     { 1141, 3320, 2760, 572, 32 },
     { 1166, 2240, 1300, 87, 132 },
+    { 145, 2300, 1860, 720, 232 },
+    { 1026, 3040, 1740, 990, 222 },
 };
-static const int kF4CutWorldCount = 119;
+static const int kF4CutWorldCount = 121;
 
 // the scene's ACTORS (the Active objects of the frame): the kids,
 // the doors, the tears, the bullies, Foxy's scare.  "sc" is the

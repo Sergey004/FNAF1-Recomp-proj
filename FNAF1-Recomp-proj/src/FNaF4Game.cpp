@@ -38,6 +38,7 @@ static int FadeOutMs(i32 screen) {
         case FNaF4Game::SCR_CUTSCENE:   return 2030;   // frame 12 "Cutscenes"
         case FNaF4Game::SCR_ENDING:     return 2000;   // frame 13 "ending"
         case FNaF4Game::SCR_TEST:       return 1010;   // frame 14 "test"
+        case FNaF4Game::SCR_DEMO:       return 2000;   // frame 16 "demo"
         default: return 0;
     }
 }
@@ -53,6 +54,7 @@ static int FadeInMs(i32 screen) {
         case FNaF4Game::SCR_ENDING:     return 2000;   // frame 13 "ending"
         case FNaF4Game::SCR_TEST:       return 1010;   // frame 14 "test"
         case FNaF4Game::SCR_BB:         return 1010;   // frame 18 "BB game"
+        case FNaF4Game::SCR_DEMO:       return 2000;   // frame 16 "demo"
         default: return 0;
     }
 }
@@ -95,6 +97,8 @@ void FNaF4Game::ResetToTitle() {
     m_hourClock = 0.0f;
     m_cardT = 0.0f;
     m_time = 0.0f;
+    m_idleT = 0.0f;
+    m_demo = false;
     m_optionSelected = 0;
     m_lastNight = 1;
     m_beat5 = false;
@@ -384,6 +388,26 @@ void FNaF4Game::Tick(f32 dt, const FNaF4Inputs& in) {
             // g34/g43: New Game enters the CUTSCENES frame (the intro
             // scene 0); Continue (g44/g35) and 6th Night (g45/g36) use
             // "Next frame" = the what-night card; g47/g55: extras -> V9.
+            // v2.186: the DEMO counter is only ever READ in the dump
+            // (g58/g59 clear the beats and show the demo badge; the night
+            // win jumps to frame 16 when DEMO==1), so the attract trigger
+            // itself is not printed — the honest constant is a 30 s title
+            // idle, reset by any navigation input. Entering the demo sets
+            // the badge (g58) and, like the dump, leaves the beats cleared.
+            if (in.upPressed || in.downPressed || in.aPressed ||
+                in.bPressed || in.leftPressed || in.rightPressed ||
+                in.lookDir != 0.0f || in.lookDirY != 0.0f)
+                m_idleT = 0.0f;
+            else {
+                m_idleT += dt;
+                if (m_idleT >= 30.0f) {
+                    m_idleT = 0.0f;
+                    m_demo = true;
+                    m_beat5 = m_beat6 = m_beat7 = m_beat8 = false;
+                    RequestScreen(SCR_DEMO);
+                    break;
+                }
+            }
             if (in.upPressed)    m_optionSelected = (m_optionSelected + 3) % 4;
             if (in.downPressed)  m_optionSelected = (m_optionSelected + 1) % 4;
             if (in.aPressed) {
@@ -468,6 +492,26 @@ void FNaF4Game::Tick(f32 dt, const FNaF4Inputs& in) {
             if (m_cardT >= 1.0f || in.aPressed || in.bPressed) {
                 RequestScreen(SCR_TITLE);
                 m_cardT = 0.0f;
+            }
+            break;
+
+        case SCR_DEMO:
+            // frame 16 "demo": one Backdrop (img 313), no input handling in
+            // the dump — g1 exits only on Escape (app end, which the port
+            // has no equivalent for) and g2 holds 100 s (timer 5000) then
+            // jumps to frame 4 "game over". Any pad input is treated as
+            // the wake-up: back to the title.
+            if (in.aPressed || in.bPressed || in.upPressed || in.downPressed ||
+                in.leftPressed || in.rightPressed || in.lookDir != 0.0f ||
+                in.lookDirY != 0.0f) {
+                RequestScreen(SCR_TITLE);
+                m_cardT = 0.0f;
+                break;
+            }
+            m_cardT += dt;
+            if (m_cardT >= 100.0f) {
+                m_cardT = 0.0f;
+                RequestScreen(SCR_GAMEOVER);
             }
             break;
 
@@ -888,14 +932,44 @@ void FNaF4Game::TickLockbox(f32 dt, const FNaF4Inputs& in) {
 
 // ---- the extras (frame 10) ----
 
+// v2.186: the extras menu (frame 10) per the dump's event groups.
+// Navigation: W/S = selection +/-1, clamped 0..9 (g1/g2, reset left/right);
+// A/D = left/right +/-1 clamped 0..max (g15-17), with max per row — 6 on
+// rows 0-3 (g14/28/31/41), 1 on rows 5 and 8 (g64/66/67 imply the shadow
+// and BB picks are 0/1), and no pick at all on rows 4, 6, 7, 9 (g75-77).
+// Beat gating: rows 2-5 (making fredbear / jumpscares / plushtrap / shadow
+// freddy) need beat6, rows 6-8 (cheats / challenges / BB) need beat7/beat8
+// (g29/32/51/58/59/65-67/130/144); locked rows are dimmed (g82-83/149-152).
+// Row 6/7 cheat+challenge toggles are click-driven in the dump (g114-120)
+// — the pad version keeps the row's pick 0..2 / 0..3 and toggles with A,
+// preserving the dump's mutual exclusivity (mad freddy / insta-foxy /
+// all nightmare, g118-120). Enter on row 4/8 launches the minigame via
+// "minigame play" (g53-56/58-59 — the dump goes through the night win
+// card for plushtrap; the port's intro is the same entry, flagged
+// m_minigamePlay). Exit (row 9 / B) jumps to frame 4 "game over" in the
+// dump (g68/86) — the port goes to the title, as before.
 void FNaF4Game::TickExtras(f32 dt, const FNaF4Inputs& in) {
     (void)dt;
-    if (in.upPressed)   { m_ex.row = (m_ex.row + 9) % 10; Sfx("snd_select3", false, 3, 80); }
-    if (in.downPressed) { m_ex.row = (m_ex.row + 1) % 10; Sfx("snd_select3", false, 3, 80); }
-    if (in.leftPressed || in.rightPressed) {
-        const i32 d = in.rightPressed ? 1 : -1;
-        m_ex.pick = (m_ex.pick + 8 + d) % 8;
+    // the per-row pick ceiling (g14/28/31/41 = 6, g64/66/67 = 1, else 0)
+    i32 maxPick = 0;
+    if (m_ex.row <= 3) maxPick = 6;
+    else if (m_ex.row == 5 || m_ex.row == 8) maxPick = 1;
+    else if (m_ex.row == 6) maxPick = 2;   // house map / fast nights / indicator
+    else if (m_ex.row == 7) maxPick = 3;   // blind / mad freddy / insta-foxy / all nightmare
+
+    if (in.upPressed && m_ex.row > 0) {
+        --m_ex.row; m_ex.pick = 0;
         Sfx("snd_select3", false, 3, 80);
+    }
+    if (in.downPressed && m_ex.row < 9) {
+        ++m_ex.row; m_ex.pick = 0;
+        Sfx("snd_select3", false, 3, 80);
+    }
+    if (in.rightPressed && m_ex.pick < maxPick) {
+        ++m_ex.pick; Sfx("snd_select3", false, 3, 80);
+    }
+    if (in.leftPressed && m_ex.pick > 0) {
+        --m_ex.pick; Sfx("snd_select3", false, 3, 80);
     }
     if (in.bPressed) {
         SfxStop("snd_Deep_Ambience_With_Sc");
@@ -906,17 +980,21 @@ void FNaF4Game::TickExtras(f32 dt, const FNaF4Inputs& in) {
     if (in.aPressed) {
         switch (m_ex.row) {
             case 4:                                    // fun with plushtrap
+                if (!m_beat6) break;
                 m_minigamePlay = true;
                 m_pt.game = 0;
                 RequestScreen(SCR_INTRO);
                 m_cardT = 0.0f;
                 break;
             case 5:                                    // the shadow nights
-                m_shadow = (m_ex.pick % 2) + 1;        // 1 = night 7, 2 = night 8
+                if (!m_beat6) break;
+                m_shadow = m_ex.pick + 1;             // 0 -> night 7, 1 -> night 8
+                m_ex.shadowStage = m_shadow - 1;
                 SfxStop("snd_Deep_Ambience_With_Sc");
                 GoWhatNight(m_shadow == 1 ? 7 : 8);    // g89-92 -> V2, Night 7/8
                 break;
             case 8:                                    // fun with BB
+                if (!m_beat8) break;
                 m_minigamePlay = true;
                 m_pt.game = 1;
                 RequestScreen(SCR_INTRO);
@@ -927,19 +1005,32 @@ void FNaF4Game::TickExtras(f32 dt, const FNaF4Inputs& in) {
                 RequestScreen(SCR_TITLE);
                 break;
             case 3:                                    // the jumpscare player
-                Sfx((m_ex.pick % 4) < 3 ? "snd_scream2" : "snd_scream3",
+                if (!m_beat6) break;
+                Sfx((m_ex.pick >= 5) ? "snd_scream3" : "snd_scream2",
                     false, 3, 100);
                 break;
             case 6:                                    // the cheat toggles
-                switch (m_ex.pick % 8) {
-                    case 0: m_cheatHouseMap = !m_cheatHouseMap; break;
-                    case 1: m_fastNights = !m_fastNights; break;
-                    case 2: m_cheatRadar = !m_cheatRadar; break;
-                    case 3: m_blindMode = !m_blindMode; break;
-                    case 4: m_instaFoxy = !m_instaFoxy; break;
-                    case 5: m_madFreddy = !m_madFreddy; break;
-                    case 7: m_allNightmare = !m_allNightmare; break;
-                    default: break;
+                if (!m_beat7) break;
+                if (m_ex.pick == 0) m_cheatHouseMap = !m_cheatHouseMap;
+                else if (m_ex.pick == 1) m_fastNights = !m_fastNights;
+                else m_cheatRadar = !m_cheatRadar;
+                m_saveDirty = true;
+                Sfx("snd_select3", false, 3, 80);
+                break;
+            case 7:                                    // the challenge toggles
+                if (!m_beat8) break;
+                if (m_ex.pick == 0) m_blindMode = !m_blindMode;
+                else if (m_ex.pick == 1) {
+                    m_madFreddy = !m_madFreddy;
+                    if (m_madFreddy) m_allNightmare = false;   // g118
+                } else if (m_ex.pick == 2) {
+                    m_instaFoxy = !m_instaFoxy;
+                    if (m_instaFoxy) m_allNightmare = false;   // g119
+                } else {
+                    m_allNightmare = !m_allNightmare;
+                    if (m_allNightmare) {                      // g120
+                        m_madFreddy = false; m_instaFoxy = false;
+                    }
                 }
                 m_saveDirty = true;
                 Sfx("snd_select3", false, 3, 80);

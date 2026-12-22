@@ -23,9 +23,13 @@ import sys
 ROW = re.compile(r'^\s*(\d+)\s+(.+?)\s+(\S+)\s+(-?\d+)\s+(\S+)\s+'
                   r'(-?\d+)\s+(-?\d+)\s+(-?\d+)\s+(-?\d+)\s+(-?\d+)\s+(-?\d+)\s+(\d+)\s*$')
 
-# the world art lives on the two lower layers; the layers above carry the
-# cutscene's own counters, the talk box and the test objects
-WORLD_LAYERS = (0, 1)
+# the world art lives on the three lower layers; layer 2 carries two more
+# world pieces (the "wall 15" Backdrop at (2300,1860) and the Quick
+# Backdrop 11 rect at (3040,1740)) plus the cutscene's own counters, the
+# talk box and the test objects — those are filtered out by type below
+# (v2.186: layer 2 was previously dropped wholesale, so "wall 15" never
+# reached the port).
+WORLD_LAYERS = (0, 1, 2)
 
 # The scene bits of the cutscene's "scene" counter (the dump uses 0,1,2,3
 # and 5; the port follows the same numbering).

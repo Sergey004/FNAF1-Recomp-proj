@@ -20,6 +20,7 @@
 #include "TextRenderer.h"
 #include "XdkCompat.h"
 #include <cstdio>
+#include <cmath>     // fmod — the title leaves / minigame star twinkle
 #include <cstring>   // strlen — the ending types the dump's talk-box lines
 
 namespace fnaf {
@@ -184,9 +185,10 @@ void FNaF4Render::RenderNJScare() {
     DrawBars();          // v2.104: the 4:3 pillarbox bars
 }
 
-void FNaF4Render::RenderTitle(f32 time, i32 optionSelected, bool beat5) {
+void FNaF4Render::RenderTitle(const FNaF4Game& game, f32 time) {
     if (!m_batch || !m_pak) return;
-    (void)time;
+    const i32 optionSelected = game.GetOptionSelected();
+    const bool beat5 = game.IsBeat5();
 
     // bg (Backdrop img_626 — the red sky)
     Draw(626, 0.0f, 0.0f, 1024.0f, 768.0f, 0xFFFFFFFF);
@@ -194,8 +196,14 @@ void FNaF4Render::RenderTitle(f32 time, i32 optionSelected, bool beat5) {
     // the big heading (obj "title", img_658, hotspot-corrected (589,-2))
     Draw(658, 589.0f, -2.0f, 408.0f, 765.0f, 0xFFFFFFFF);
 
-    // menu (hotspot-corrected left/top). No selector object was dumped for
-    // this frame — the selected row is a red-tint highlight (labeled).
+    // v2.186: the redline selector (img 746, 1024x50, frame 1 g21-24):
+    // one full-width band, drawn 4 px below the selected row's hotspot top
+    // (the redline's own instances sit off-screen; g21-24 set x to the row
+    // object, i.e. the band slides to the selected row).
+    static const f32 kRowTop[4] = { 379.0f, 425.0f, 470.0f, 517.0f };
+    Draw(746, 0.0f, kRowTop[optionSelected & 3] - 25.0f, 1024.0f, 50.0f, 0xFF808080);
+
+    // menu (hotspot-corrected left/top).
     static const struct { i32 img; f32 x, y, w, h; } kRows[4] = {
         { 730, 442.0f, 379.0f, 158.0f, 17.0f },   // "New Game"
         { 737, 442.0f, 425.0f, 151.0f, 17.0f },   // "Continue"
@@ -204,21 +212,70 @@ void FNaF4Render::RenderTitle(f32 time, i32 optionSelected, bool beat5) {
     };
     for (i32 i = 0; i < 4; ++i) {
         u32 tint = 0xFFFFFFFF;
-        if (i == (optionSelected & 3)) tint = 0xFF5050E0;         // selected
-        if (i == 2 && !beat5)          tint = 0xFF606060;         // locked
-        if (i == 3)                    tint = 0xFF909090;         // deferred
+        if (i == 2 && !beat5) tint = 0xFF606060;         // locked (g46)
+        if (i == 3 && !beat5) tint = 0xFF606060;         // locked too (g46)
         Draw(kRows[i].img, kRows[i].x, kRows[i].y, kRows[i].w, kRows[i].h, tint);
+    }
+
+    // v2.186: the beat stars (img 937, 75x75, frame 1 g51-54) — star N
+    // shows when beat(4+N) == 1, at the layout left/top (14/94/174/254, 675).
+    // The dump's g26 makes the redline pulse alpha 200..50; the stars
+    // themselves are shown/hidden only, so a gentle twinkle on `time` is
+    // the honest approximation of the title's idle animation.
+    static const f32 kStarX[4] = { 14.0f, 94.0f, 174.0f, 254.0f };
+    if (game.IsBeat5()) DrawNat(937, kStarX[0], 675.0f, 0xFFFFFFFF);
+    if (game.IsBeat6()) DrawNat(937, kStarX[1], 675.0f, 0xFFFFFFFF);
+    if (game.IsBeat7()) DrawNat(937, kStarX[2], 675.0f, 0xFFFFFFFF);
+    if (game.IsBeat8()) DrawNat(937, kStarX[3], 675.0f, 0xFFFFFFFF);
+
+    // v2.186: the six challenge dots (img 404/1204, 40x40, frame 1 g57-72):
+    // visible when the INI s1..s6 flag is set (g60-66), hidden otherwise.
+    static const struct { i32 img; f32 x; } kStars[6] = {
+        { 404, 17.0f }, { 404, 69.0f }, { 404, 121.0f },
+        { 404, 173.0f }, { 1204, 225.0f }, { 1204, 277.0f }
+    };
+    for (i32 i = 0; i < 6; ++i)
+        if (game.IsStar(i + 1)) DrawNat(kStars[i].img, kStars[i].x, 636.0f, 0xFFFFFFFF);
+
+    // v2.186: the demo badge (img 282, frame 1 g58) — shown while the
+    // DEMO counter is set (the attract run).
+    if (game.IsDemo()) DrawNat(282, 31.0f, 728.0f, 0xFFFFFFFF);
+
+    // v2.186: the falling leaves (img 727, 50x50, frame 1 g16-18): the
+    // dump creates a leaf at a "make leaf" trigger and walks it down
+    // (alterable[0] grows, hide at alterable == 0, act #24). Conservative
+    // approximation: the six layout leaves drift downward with `time` and
+    // wrap at the bottom — no generator, just the visible fall.
+    static const f32 kLeafX[6] = { 167.0f, 147.0f, 127.0f, 793.0f, 855.0f, 353.0f };
+    for (i32 i = 0; i < 6; ++i) {
+        const f32 y = 353.0f + fmod(time * (22.0f + (f32)i * 3.0f) + (f32)i * 110.0f, 600.0f);
+        DrawNat(727, kLeafX[i], y, 0xFFD0D0D0);
+    }
+
+    // v2.186: the vertical bars (img 680, 2x832, frame 1 g14) — the nine
+    // instances off the right edge fall at 400 px/frame-tick with alpha
+    // 250->100; keep the two innermost visible as a slow curtain on the
+    // right edge (the layout places them at x 1102..1118, just off-screen).
+    for (i32 i = 0; i < 2; ++i) {
+        const f32 y = -72.0f + fmod(time * 40.0f + (f32)i * 416.0f, 832.0f);
+        DrawNat(680, 1000.0f + (f32)i * 12.0f, y, 0xFF909090);
     }
 
     // footer rows — v2.67: the dump's own art cells at their instance
     // spots: img 257 (398,733) "Press and hold DELETE…", img 964 (773,733)
-    // the copyright banner, img 317 (979,712) the version badge. The debug
-    // font rows (and their overlap struggle) are gone.
+    // the copyright banner, img 317 (979,712) the version badge.
     DrawNat(257, 398.0f, 733.0f, 0xFFFFFFFF);
     DrawNat(964, 773.0f, 733.0f, 0xFFFFFFFF);
     DrawNat(317, 979.0f, 712.0f, 0xFFFFFFFF);
 
     DrawBars();          // v2.104: the 4:3 pillarbox bars
+}
+
+void FNaF4Render::RenderDemo() {
+    if (!m_batch || !m_pak) return;
+    // frame 16 "demo": the single fullscreen Backdrop (img 313, 1024x768).
+    Draw(313, 0.0f, 0.0f, 1024.0f, 768.0f, 0xFFFFFFFF);
+    DrawBars();
 }
 
 // ---- the between-night cards -------------------------------------------
@@ -337,6 +394,17 @@ void FNaF4Render::RenderBedroom(const FNaF4Game& game, f32 time, f32 pan) {
                     };
                     Draw(kFoxyL[(i32)(time * 30.0f) % 9], 0.0f, 0.0f,
                          1024.0f, 768.0f, 0xFFFFFFFF);
+                } else if (game.IsBonnieHideArmed()) {
+                    // v2.186: "bonnie hide" (g182, anim 0, speed 50):
+                    // created when the peek reaches follow 40 and played
+                    // while the light is held — Bonnie closing in on the
+                    // bed view. 16 cells at 30 fps, looping.
+                    static const i32 kBonnieHide[16] = {
+                        189, 95, 191, 96, 97, 98, 100, 101,
+                        102, 103, 105, 154, 157, 158, 159, 182
+                    };
+                    Draw(kBonnieHide[(i32)(time * 30.0f) % 16], 0.0f, 0.0f,
+                         1024.0f, 768.0f, 0xFFFFFFFF);
                 } else {
                     Draw(89, 0.0f, 0.0f, 1024.0f, 768.0f, 0xFFFFFFFF);
                 }
@@ -351,6 +419,16 @@ void FNaF4Render::RenderBedroom(const FNaF4Game& game, f32 time, f32 pan) {
                         146, 104, 148, 115, 117, 118, 119, 120, 141
                     };
                     Draw(kFoxyR[(i32)(time * 30.0f) % 9], 0.0f, 0.0f,
+                         1024.0f, 768.0f, 0xFFFFFFFF);
+                } else if (game.IsChicaHideArmed()) {
+                    // v2.186: "Chica hide" (g184, anim 0, speed 50):
+                    // created when the peek reaches follow 41 and played
+                    // while the light is held. 20 cells at 30 fps, looping.
+                    static const i32 kChicaHide[20] = {
+                        259, 190, 261, 192, 193, 194, 195, 196, 197, 198,
+                        199, 200, 201, 205, 206, 207, 208, 209, 210, 212
+                    };
+                    Draw(kChicaHide[(i32)(time * 30.0f) % 20], 0.0f, 0.0f,
                          1024.0f, 768.0f, 0xFFFFFFFF);
                 } else {
                     Draw(255, 0.0f, 0.0f, 1024.0f, 768.0f, 0xFFFFFFFF);
@@ -517,11 +595,16 @@ void FNaF4Render::RenderGameOver2() {
     DrawBars();          // v2.104: the 4:3 pillarbox bars
 }
 
-void FNaF4Render::RenderIntro() {
-    // frames 6/17 "intro to plushtrap": the frame holds ONE object — the
-    // dump's own title card (img 1267, 630x346 native, hotspot-corrected
-    // (203,188)). The debug-font caption is gone.
-    DrawNat(1267, 203.0f, 188.0f, 0xFFFFFFFF);
+void FNaF4Render::RenderIntro(const FNaF4Game& game) {
+    // frames 6/17 "intro to plushtrap": the frame holds ONE object, but it
+    // differs per frame — frame 6 (m_pt.game == 0) is the fullscreen art
+    // img 864 at (3,3) 1024x768, frame 17 (game == 1, the BB intro) is
+    // the title card img 1267, 630x346 native, hotspot-corrected
+    // (203,188).  The debug-font caption is gone.
+    if (game.Pt().game == 0)
+        Draw(864, 3.0f, 3.0f, 1024.0f, 768.0f, 0xFFFFFFFF);
+    else
+        DrawNat(1267, 203.0f, 188.0f, 0xFFFFFFFF);
 
     DrawBars();          // v2.104: the 4:3 pillarbox bars
 }
@@ -567,6 +650,21 @@ void FNaF4Render::RenderMinigame(const FNaF4Game& game) {
     }
     const int* tab = (pt.game == 1) ? kBB : kPT;
     Draw(tab[anim < 24 ? anim : 0], 0.0f, 0.0f, 1024.0f, 768.0f, 0xFFFFFFFF);
+
+    // v2.186: the star dust (img 843, 3x2 — the four instances at the top
+    // of both frame 7 and frame 18, g5/g6): twinkling 20 s cycles, alpha
+    // 100..50 as their alterable steps 0->1->0. The four instances twinkle
+    // out of phase so the sky shimmers instead of blinking in unison.
+    {
+        static const f32 kStarX[4] = { 503.0f, 545.0f, 535.0f, 470.0f };
+        static const f32 kStarY[4] = { 85.0f, 28.0f, 41.0f, 38.0f };
+        const f32 ph = fmod(game.GetClock(), 20.0f);
+        for (i32 i = 0; i < 4; ++i) {
+            const f32 p = fmod(ph + (f32)i * 5.0f, 20.0f);
+            const u32 a = p < 10.0f ? (u32)(100.0f - p * 5.0f) : (u32)(50.0f + (p - 10.0f) * 5.0f);
+            DrawNat(843, kStarX[i], kStarY[i], (a << 24) | 0x00FFFFFFu);
+        }
+    }
 
     // the plushtrap/BB sprite in the mid-hall positions
     if (!pt.won && !pt.scare && pt.hallPos >= 2 && pt.hallPos <= 7)
@@ -633,13 +731,62 @@ void FNaF4Render::RenderExtras(const FNaF4Game& game) {
     // debug-font rows are gone; the selection keeps a red highlight.
     const FNaF4Game::ExtrasState& ex = game.Ex();
     Draw(936, 0.0f, 0.0f, 1024.0f, 768.0f, 0xFFFFFFFF);
-    DrawNat(925, 0.0f, 28.0f, 0xFFFFFFFF);
+
+    // v2.186: the menu rows at their layout left/top; the locked rows are
+    // dimmed to alpha 200 (g82-83 beat6, g149-151 beat7, g151-152 beat8).
     static const i32 kImg[10] = { 911, 904, 912, 914, 913, 1133, 315, 361, 1253, 915 };
     static const f32 kX[10]  = { 79, 80, 80, 79, 80, 82, 84, 85, 85, 80 };
     static const f32 kY[10]  = { 47, 87, 127, 167, 207, 247, 288, 328, 369, 707 };
-    for (int i = 0; i < 10; ++i)
-        DrawNat(kImg[i], kX[i], kY[i], (ex.row == i) ? 0xFFFF8080 : 0xFFFFFFFF);
-    (void)kX; (void)kY;
+    for (int i = 0; i < 10; ++i) {
+        u32 tint = 0xFFFFFFFF;
+        if ((i >= 2 && i <= 5 && !game.IsBeat6()) ||
+            (i == 6 && !game.IsBeat7()) ||
+            ((i == 7 || i == 8) && !game.IsBeat8()))
+            tint = 0xC8FFFFFF;   // alpha 200 (the dump's g82-83/149-152)
+        if (i == ex.row) tint = 0xFFFF8080;   // the selection highlight
+        DrawNat(kImg[i], kX[i], kY[i], tint);
+    }
+
+    // v2.186: the redline (img 925, 418x50) slides to the selected row
+    // (g3-12: set x to the row object's hotspot top, i.e. y = row top - 29
+    // + the object's own hotspot offset; the layout baseline is 28 for
+    // row 0, and each row's band sits 4 px above its plate top).
+    DrawNat(925, 0.0f, kY[ex.row] - 19.0f, 0xFFFFFFFF);
+
+    // the viewer window (451,176, 500x500) — the pick steps through the
+    // dump's animation frames (making foxy 2/3, jumpscare 2, plushtrap,
+    // plushtrap 2). The foxy/fredbear strips are speed-0 cell lists
+    // (act #40 sets the anim to the pick), so the viewer shows cell
+    // [pick] directly; jumpscare 2 plays its 26-cell anim at speed 50.
+    if (ex.row == 1 || ex.row == 2) {
+        static const int kFoxy[7] = { 928, 929, 930, 931, 932, 933, 934 };
+        static const int kFred[7] = { 945, 946, 947, 948, 949, 950, 951 };
+        const int* tab = (ex.row == 1) ? kFoxy : kFred;
+        const int p = ex.pick >= 0 && ex.pick < 7 ? ex.pick : 0;
+        DrawNat(tab[p], 451.0f, 176.0f, 0xFFFFFFFF);
+    }
+    if (ex.row == 3 && game.IsBeat6()) {
+        static const int kSc[7][26] = {
+            { 180, 270, 345, 271, 287, 305, 307, 308, 309, 312, 326, 327, 329, 330, 331, 332, 333, 334, 335, 336, 337, 338, 339, 340, 341, 342 },
+            { 450, 425, 463, 426, 427, 428, 429, 430, 431, 433, 443, 445, 446, 447, 448, 449, 452, 453, 454, 455, 456, 457, 458, 459, 460, 461 },
+            { 487, 462, 489, 464, 465, 466, 467, 468, 469, 470, 471, 472, 473, 474, 475, 476, 477, 478, 479, 480, 481, 482, 483, 484, 485, 486 },
+            { 620, 596, 622, 597, 598, 599, 600, 601, 602, 603, 604, 605, 606, 607, 608, 609, 610, 611, 612, 613, 614, 615, 616, 617, 618, 619 },
+            { 358, 93, 628, 269, 273, 343, 344, 346, 347, 348, 349, 350, 351, 352, 353, 354, 355, 356, 357, 377, 593, 595, 621, 623, 624, 625 },
+            { 358, 359, 569, 534, 535, 537, 538, 548, 549, 550, 551, 552, 553, 554, 555, 556, 557, 558, 559, 560, 561, 562, 563, 564, 565, 566 },
+            { 957, 959, 907, 908, 909, 910, 916, 917, 922, 938, 939, 940, 941, 942, 943, 944, 952, 953, 954, 955, 956, 180, 180, 180, 180, 180 }
+        };
+        const int p = ex.pick >= 0 && ex.pick < 7 ? ex.pick : 0;
+        const int f = (int)(game.GetClock() * 30.0f) % 26;
+        Draw(kSc[p][f], 0.0f, 0.0f, 1024.0f, 768.0f, 0xFFFFFFFF);
+    }
+    if (ex.row == 4 && game.IsBeat6()) {
+        DrawNat(958, 451.0f, 176.0f, 0xFFFFFFFF);
+        DrawNat(961, 567.0f, 604.0f, 0xFFFFFFFF);   // the "Active" plate
+    }
+    if (ex.row == 8 && game.IsBeat8()) {
+        DrawNat(1291, 451.0f, 176.0f, 0xFFFFFFFF);
+        DrawNat(961, 567.0f, 604.0f, 0xFFFFFFFF);
+    }
 
     // v2.160: the animatronic itself + its name (the dump's frame 10).
     // The "animatronic" Active sits at (443,28) (the origin 631,727 minus
@@ -658,13 +805,67 @@ void FNaF4Render::RenderExtras(const FNaF4Game& game) {
         // shows "???" and hides the text)
         const bool known = (ex.pick != 6) || game.IsBeat7();
         DrawNat(known ? kAnimImg[ex.pick] : 142, 443.0f, 28.0f, 0xFFFFFFFF);
-        if (known && m_text) {
-            // v2.160: the atlas carries the Wasco Sans face (the mapped
-            // substitute - the face is not a Windows font).
+        if (m_text) {
             FaceScope fs(m_text, FontFace::WascoSans);
-            // the paragraph's own colour: (139,0,0) - a dark red
-            const i32 w = m_text->MeasureText(kNames[ex.pick]);
-            F4DrawText(m_text, 586.0f - (f32)w, 34.0f, kNames[ex.pick], 0xFF8B0000u);
+            const char* nm = known ? kNames[ex.pick] : "???";
+            const i32 w = m_text->MeasureText(nm);
+            F4DrawText(m_text, 586.0f - (f32)w, 34.0f, nm, 0xFF8B0000u);
+        }
+    }
+
+    // v2.186: the shadow freddy row — the plate (1133) or its stage-12
+    // variant (293) once the shadow is picked (g95-96), plus the "start"
+    // plate (1293) shown on row 5 when beat6 (g87-88/145-146).
+    if (ex.row == 5 && game.IsBeat6()) {
+        DrawNat(ex.shadowStage ? 293 : 1133, 82.0f, 247.0f, 0xFFFFFFFF);
+        DrawNat(1293, 493.0f, 247.0f, 0xFFFFFFFF);
+    }
+
+    // v2.186: the cheat panel (row 6, beat7) — the three plates and the
+    // img 432 "on" check at the layout positions; the challenge panel
+    // (row 7, beat8) — the four plates + checks, plus the challenge help
+    // plate (1268). Checks follow the game's cheat/challenge state.
+    if (ex.row == 6 && game.IsBeat7()) {
+        static const i32 kChkImg[3] = { 186, 400, 406 };
+        static const f32 kChkX[3] = { 495.0f, 495.0f, 495.0f };
+        static const f32 kChkY[3] = { 288.0f, 329.0f, 370.0f };
+        static const f32 kOnX[3]  = { 455.0f, 456.0f, 456.0f };
+        static const f32 kOnY[3]  = { 272.0f, 314.0f, 355.0f };
+        const bool on[3] = { game.CheatHouseMap(), game.CheatFast(), game.CheatRadar() };
+        for (int i = 0; i < 3; ++i) {
+            DrawNat(kChkImg[i], kChkX[i], kChkY[i], 0xFFFFFFFF);
+            if (on[i]) DrawNat(432, kOnX[i], kOnY[i], 0xFFFFFFFF);
+        }
+    }
+    if (ex.row == 7 && game.IsBeat8()) {
+        static const i32 kChkImg[4] = { 416, 374, 436, 438 };
+        static const f32 kChkX[4] = { 497.0f, 497.0f, 497.0f, 497.0f };
+        static const f32 kChkY[4] = { 289.0f, 329.0f, 370.0f, 412.0f };
+        static const f32 kOnX[4]  = { 457.0f, 457.0f, 457.0f, 457.0f };
+        static const f32 kOnY[4]  = { 271.0f, 312.0f, 354.0f, 394.0f };
+        const bool on[4] = { game.CheatBlind(), game.CheatMadFreddy(),
+                            game.CheatInstaFoxy(), game.CheatAllNightmare() };
+        for (int i = 0; i < 4; ++i) {
+            DrawNat(kChkImg[i], kChkX[i], kChkY[i], 0xFFFFFFFF);
+            if (on[i]) DrawNat(432, kOnX[i], kOnY[i], 0xFFFFFFFF);
+        }
+        DrawNat(1268, 401.0f, 680.0f, 0xFFFFFFFF);   // challenge help
+    }
+
+    // v2.186: the left/right arrows (img 892/924, 44x190) follow the
+    // anchor instances per row (g3-6): row 0 -> pos 2/right pos 2,
+    // rows 1-2 -> pos 3/right pos 1, row 3 -> pos1/right pos 1. Hidden at
+    // pick 0 (left, g69) / pick == max (right, g72), on rows 4, 5 and >=6
+    // (g75-77), and on rows 2-3 without beat6 (g84-85).
+    {
+        const bool showArrows = (ex.row <= 3) && (ex.row != 2 || game.IsBeat6()) &&
+                                (ex.row != 3 || game.IsBeat6());
+        if (showArrows) {
+            const f32 lx = (ex.row == 0) ? 324.0f : (ex.row == 3) ? 31.0f : 379.0f;
+            const f32 rx = (ex.row == 0) ? 853.0f : 967.0f;
+            if (ex.pick > 0) DrawNat(892, lx, 320.0f, 0xFFFFFFFF);
+            const i32 maxPick = (ex.row <= 3) ? 6 : 0;
+            if (ex.pick < maxPick) DrawNat(924, rx, 320.0f, 0xFFFFFFFF);
         }
     }
 
@@ -774,10 +975,23 @@ void FNaF4Render::RenderEnding(const FNaF4Game& game) {
     // (160,120) in the dump's own colors, and the advance arrow (img 1084)
     // at (900,200) once the line is done typing (the game cadence lives in
     // FNaF4Game::TickEnding — v2.67; no invented text).
+    // v2.186: "Backdrop 2" (1179) at (140,620) 504x126, layer 0 under the
+    // layer-1 scanline backdrop 977, inkEffect 75 (semi-transparent).
+    Draw(1179, 140.0f, 620.0f, 504.0f, 126.0f, (u32)(0xB8 << 24) | 0x00FFFFFFu);
     Draw(977, 0.0f, 0.0f, 1024.0f, 768.0f, 0xFFFFFFFF);
     DrawNat(1172, 280.0f, 580.0f, 0xFFFFFFFF);
     DrawNat(1170, 420.0f, 580.0f, 0xFFFFFFFF);
     DrawNat(1169, 780.0f, 540.0f, 0xFFFFFFFF);
+    // v2.186: the three small plush figures (Active 5/4/2) in front of the
+    // children, hidden one by one as the "text" counter advances in the
+    // dump (g28 text==6 hides 1168, g30 text==8 hides 1167, g32 text==10
+    // hides 1166).  The port's end-line index runs 0..7 over 8 script
+    // lines, so line 1 hides 1168, line 2 hides 1167, line 3 hides 1166
+    // (one hide per line after the first, matching the dump's cadence).
+    const i32 row = game.GetEndLine();
+    if (row < 1) DrawNat(1168, 640.0f, 580.0f, 0xFFFFFFFF);
+    if (row < 2) DrawNat(1167, 680.0f, 540.0f, 0xFFFFFFFF);
+    if (row < 3) DrawNat(1166, 760.0f, 600.0f, 0xFFFFFFFF);
     Draw(1083, 140.0f, 100.0f, 812.0f, 158.0f, 0xFFFFFFFF);
     if (m_text) {
         // v2.154: the ending's "talk box" is the same object as the

@@ -141,7 +141,10 @@ void FNaF4Module::Render() {
             m_render.RenderDisclaimer();
             break;
         case FNaF4Game::SCR_TITLE:
-            m_render.RenderTitle(m_time, m_game.GetOptionSelected(), m_game.IsBeat5());
+            m_render.RenderTitle(m_game, m_time);
+            break;
+        case FNaF4Game::SCR_DEMO:
+            m_render.RenderDemo();
             break;
         case FNaF4Game::SCR_NIGHTSTART: m_render.RenderNightStart(m_game.GetNight()); break;
         case FNaF4Game::SCR_BEDROOM:
@@ -156,7 +159,7 @@ void FNaF4Module::Render() {
         // v2.64: the new flow screens
         case FNaF4Game::SCR_GAMEOVER:   m_render.RenderGameOver(); break;
         case FNaF4Game::SCR_GAMEOVER2:  m_render.RenderGameOver2(); break;
-        case FNaF4Game::SCR_INTRO:      m_render.RenderIntro(); break;
+        case FNaF4Game::SCR_INTRO:      m_render.RenderIntro(m_game); break;
         case FNaF4Game::SCR_PLUSH:
         case FNaF4Game::SCR_BB:         m_render.RenderMinigame(m_game); break;
         case FNaF4Game::SCR_LOCKBOX:

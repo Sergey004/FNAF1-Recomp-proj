@@ -3,6 +3,40 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.186 — FNAF4: the §3 art sweep — extras in full, demo, title, ending
+
+- **Extras (frame 10), per the dump's event groups.** Navigation is now
+  clamp 0..9 with a per-row pick ceiling (6 on rows 0–3, 1 on rows 5/8,
+  2/3 on the cheat/challenge rows), beat gating (rows 2–5 beat6, row 6
+  beat7, rows 7–8 beat8) with alpha-200 dimming on locked rows, and the
+  cheat/challenge toggles with the dump's mutual exclusivity (mad freddy /
+  insta-foxy / all nightmare). The viewer window renders the foxy and
+  fredbear strips (928–934 / 945–951) by pick, the 26-cell jumpscare
+  animation, the plushtrap and BB plates, the shadow-freddy plate, the
+  redline sliding to the selected row, and the left/right arrows with
+  their dump visibility rules.
+- **Office (frame 3):** "bonnie hide" (16 cells) and "Chica hide"
+  (20 cells) play while the flashlight is held once the hall peek has
+  armed them.
+- **Title (frame 1):** the redline selector, the beat stars (937) and
+  the six challenge dots (s1–s6), the demo badge, falling leaves and
+  vertical bars. 30 s of title idle enters the demo (the dump only reads
+  the DEMO counter; the threshold is the honest constant, reset by any
+  input).
+- **Demo (frame 16):** new `SCR_DEMO` — fullscreen img 313, any input
+  wakes to the title, 100 s (timer 5000) goes to the game-over screen.
+- **Intro (frame 6):** fullscreen img 864 at (3,3), instead of the
+  frame-17 card on both.
+- **Ending (frame 13):** "Backdrop 2" (1179, alpha ~0.7) under the
+  scanline backdrop and the three small figures 1166/1167/1168, hidden
+  one by one as the lines advance.
+- **Cutscenes (frame 12):** layer 2 joins the generated world table, so
+  "wall 15" (145) is drawn; **minigames (7/18):** the star (843)
+  twinkles at the top of the hall.
+- Verified: `offline fnaf4` renders 41 frames (extras rows locked and
+  unlocked, demo, intro 6/17, ending, title); `beat f4` passes
+  (nights 1–6 + ending).
+
 ## v2.185 — FNAF4: the walk darks are real animations, plus closetcreak
 
 - **The walk darks are cell sequences, not a crossfaded still.** "dark
