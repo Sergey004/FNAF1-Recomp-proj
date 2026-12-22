@@ -30,6 +30,7 @@
 #include "AppModules.h"   // v2.28: full AppModule type (banner prints Name/PakName)
 #include "DevIni.h"       // v2.111: the dev.ini flag parser
 
+#include <xbox.h>         // XGetVideoMode / XVIDEO_MODE (v2.189)
 #include <xtl.h>
 #include <xinputdefs.h>   // XINPUT_KEYSTROKE / XINPUT_FLAG_KEYBOARD
 #include "XdkCompat.h"   // Snprintf — XDK CRT predates C99 snprintf
@@ -169,6 +170,22 @@ static bool InitD3D() {
     g_pD3D = Direct3DCreate9(D3D_SDK_VERSION);
     if (!g_pD3D) return false;
 
+    // v2.189: ask the dashboard what the console is actually feeding before
+    // creating the back buffer (XDK XGetVideoMode guidance). fIsWideScreen
+    // FALSE (SD 4:3 / 1024x768 VGA 4:3) -> squeeze the finished frame into
+    // the central 960x720 at output; 16:9 (and non-HiDef 4:3) keep the
+    // untouched 1280x720. Detection only: no frame-buffer sizing change.
+    {
+        XVIDEO_MODE vm;
+        XMemSet(&vm, 0, sizeof(vm));
+        XGetVideoMode(&vm);
+        printf("VideoMode: %lux%lu interlaced=%d wide=%d hodef=%d %.1fHz\n",
+               (unsigned long)vm.dwDisplayWidth, (unsigned long)vm.dwDisplayHeight,
+               (int)vm.fIsInterlaced, (int)vm.fIsWideScreen, (int)vm.fIsHiDef,
+               (double)vm.RefreshRate);
+        g_batch.SetOutput43(vm.fIsHiDef && !vm.fIsWideScreen);
+    }
+
     // Attempt 1: canonical 1280x720 config. Attempt 2: tolerant fallback
     // (A8R8G8B8 back buffer, 2 counts, refresh 0). On 360 Windowed=FALSE,
     // HARDWARE_VERTEXPROCESSING and DISCARD are what every XDK sample uses.
@@ -290,6 +307,9 @@ static void FrameEnd() {
         strcmp(AppRegistry_Active()->Name(), "FNAF1") == 0) {
         g_batch.ApplyDeuteranomaly(g_scottVisionPercent);
     }
+    // v2.189: 4:3 output — last pass before Present: squeeze the complete
+    // frame (Scott Vision included) into the central 960x720.
+    g_batch.Apply43Squeeze();
     g_pd3dDevice->EndScene();
     g_pd3dDevice->Present(NULL, NULL, NULL, NULL);
 }
@@ -1467,7 +1487,7 @@ int main(int argc, char* argv[]){
     // v2.7.4: FIRST line of the log -- proves which sources are actually in
     // the running XEX (settles "for VS it's as if the files didn't change":
     // check this line or run APPLY_PATCH.bat from the minipatch)
-    printf("=== FNAF1-Recomp v2.188 built %s %s ===\n", __DATE__, __TIME__);
+    printf("=== FNAF1-Recomp v2.189 built %s %s ===\n", __DATE__, __TIME__);
     // v2.111: dev.ini (next to the XEX) — read once, before anything else.
     // A missing file or a missing key leaves every flag at its default.
     ReadDevIni();

@@ -230,6 +230,7 @@ SpriteBatch::SpriteBatch()
     , m_backRT(0)
     , m_panReady(false)
     , m_perspGeom()      // v2.66: defaults set in Init (FNAF1's office)
+    , m_43Output(false)  // v2.189: 16:9 output until main.cpp says otherwise
     , m_ready(false)
 {
     m_initError[0] = '\0';
@@ -579,6 +580,57 @@ void SpriteBatch::ApplyDeuteranomaly(int percent)
 
 void SpriteBatch::SetPerspectiveGeometry(const PerspGeom& g) {
     m_perspGeom = g;
+}
+
+// v2.189: 4:3 output — squeeze the finished 1280x720 frame into the central
+// 960x720 (x = 160..1120) of the back buffer. Only the OUTPUT is squeezed;
+// every game still renders its untouched 1280x720 logical space, so no
+// asset mapping or game logic changes. The console's 4:3 output path
+// (dwDisplayWidth 1024, fIsWideScreen FALSE) stretches the 1280-wide
+// buffer back to the panel, restoring 4:3 proportions instead of the
+// 16:9-stretched look. Side bands keep the FrameBegin clear colour.
+// Same resolve/re-draw shape as ApplyDeuteranomaly; the plain sprite PS
+// does the copy (tex2D * white), no new shader.
+void SpriteBatch::SetOutput43(bool on) { m_43Output = on; }
+
+void SpriteBatch::Apply43Squeeze()
+{
+    if (!m_43Output || !m_ready || !m_panReady || !m_panTex) return;
+    if (m_vertexCount > 0) Flush();
+
+    D3DDeviceX* dev = (D3DDeviceX*)m_device;
+    dev->SetTexture(0, NULL);
+    const HRESULT hr = dev->Resolve(D3DRESOLVE_RENDERTARGET0, NULL,
+                                    (D3DBaseTexture*)m_panTex,
+                                    NULL, 0, 0, NULL, 0.0f, 0, NULL);
+    if (FAILED(hr)) return;   // keep the original, unsqueezed frame
+
+    dev->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
+    dev->SetRenderState(D3DRS_ZENABLE, D3DZB_FALSE);
+    dev->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
+    dev->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
+    dev->SetSamplerState(0, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
+    dev->SetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
+    dev->SetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
+    dev->SetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+    dev->SetTexture(0, (D3DTextureX*)m_panTex);
+    dev->SetVertexDeclaration((IDirect3DVertexDeclaration9*)m_vertexDecl);
+    dev->SetVertexShader((IDirect3DVertexShader9*)m_vertexShader);
+    dev->SetPixelShader((IDirect3DPixelShader9*)m_pixelShader);
+    dev->SetVertexShaderConstantF(0, kVSScaleConst, 1);
+    dev->SetVertexShaderConstantF(1, kVSOffsetConst, 1);
+
+    // 960x720 at x = 160: 4:3 content inside the 16:9 back buffer.
+    SpriteVertex q[4];
+    const u32 white = 0xFFFFFFFFu;
+    q[0].x = 160.0f;  q[0].y = 0.0f;    q[0].z = 0.0f; q[0].w = 1.0f; q[0].u = 0.0f; q[0].v = 0.0f; q[0].color = white;
+    q[1].x = 1120.0f; q[1].y = 0.0f;    q[1].z = 0.0f; q[1].w = 1.0f; q[1].u = 1.0f; q[1].v = 0.0f; q[1].color = white;
+    q[2].x = 160.0f;  q[2].y = 720.0f;  q[2].z = 0.0f; q[2].w = 1.0f; q[2].u = 0.0f; q[2].v = 1.0f; q[2].color = white;
+    q[3].x = 1120.0f; q[3].y = 720.0f;  q[3].z = 0.0f; q[3].w = 1.0f; q[3].u = 1.0f; q[3].v = 1.0f; q[3].color = white;
+    dev->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, q, sizeof(SpriteVertex));
+
+    dev->SetTexture(0, NULL);
+    dev->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
 }
 
 void SpriteBatch::End()

@@ -103,6 +103,15 @@ public:
     // it through the Deuteranomaly matrix. 0 bypasses the pass; 100 is full.
     void ApplyDeuteranomaly(int percent);
 
+    // v2.189: 4:3 output. XGetVideoMode's fIsWideScreen == FALSE means the
+    // console feeds a 4:3 display; the port still renders its untouched
+    // 1280x720 logical space, and this pass squeezes the finished frame
+    // into the central 960x720 of the back buffer so the display's own
+    // stretch restores correct proportions (letterbox, no asset/logic
+    // remapping). No-op when 43 output is off.
+    void SetOutput43(bool on);
+    void Apply43Squeeze();
+
     void End();
 
 private:
@@ -124,6 +133,7 @@ private:
     void* m_whiteTex;                 // D3DTexture*     (1x1 opaque white, v2.76)
     bool  m_panReady;
     PerspGeom m_perspGeom;   // v2.66: per-game perspective geometry
+    bool  m_43Output;        // v2.189: 4:3 display (XGetVideoMode fIsWideScreen == FALSE)
     bool  m_ready;
     char  m_initError[192];
 };
