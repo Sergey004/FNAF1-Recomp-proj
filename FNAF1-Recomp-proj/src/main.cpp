@@ -26,6 +26,7 @@
 #include "GameRender.h"
 #include "AudioSystem.h"
 #include "AppRegistry.h"  // v2.28: AppModule contract + module table
+#include "ModRegistry.h"  // v2.188: the Mod Loader registry
 #include "AppModules.h"   // v2.28: full AppModule type (banner prints Name/PakName)
 #include "DevIni.h"       // v2.111: the dev.ini flag parser
 
@@ -1253,10 +1254,28 @@ static void FormatPakSize(u32 bytes, char* out, int outLen) {
     }
 }
 
+// v2.188: rebuild the mod sub-list for the boot selector's cursor.
+// Returns the row count; modCursor is the selected mod's row, or -1
+// when no mod is chosen for this game.
+static i32 BootModsFor(i32 cursor, ModEntry* rows, i32 maxRows, i32* outCursor) {
+    const i32 n = ModRegistry_ForModule(cursor, rows, maxRows);
+    *outCursor = -1;
+    const ModEntry* sel = ModRegistry_Selected(cursor);
+    if (sel)
+        for (i32 i = 0; i < n; ++i)
+            if (strcmp(sel->path, rows[i].path) == 0) { *outCursor = i; break; }
+    return n;
+}
+
 static i32 RunBootSelector() {
     i32 cursor = 0;
     while (!g_pakFound[cursor]) ++cursor;   // start on the first presentable
     bool selDone = false;
+    // v2.188: the mod sub-list for the chosen game (-1 = no mod).
+    ModEntry modRows[kMaxMods];
+    i32 modRowCount = 0;
+    i32 modCursor = -1;
+    modRowCount = BootModsFor(cursor, modRows, kMaxMods, &modCursor);
 
     // only the games whose bundle is there — a missing one is not listed
     i32 rows[8]; i32 rowCount = 0;
@@ -1277,8 +1296,20 @@ static i32 RunBootSelector() {
 
     while (!selDone) {
         GameInput gi; UpdateInput(gi);
+        const i32 oldCursor = cursor;
         if (gi.cameraUp)   { do { cursor = (cursor + AppRegistry_Count() - 1) % AppRegistry_Count(); } while (!g_pakFound[cursor]); }
         if (gi.cameraDown) { do { cursor = (cursor + 1) % AppRegistry_Count(); } while (!g_pakFound[cursor]); }
+        if (cursor != oldCursor)   // v2.188: fresh mod list for the new game
+            modRowCount = BootModsFor(cursor, modRows, kMaxMods, &modCursor);
+        // v2.188: D-Pad Left/Right cycle the mod sub-list for the
+        // chosen game (the sub-list is horizontal: none, then each
+        // mod row). Up/Down keep moving between games.
+        if (modRowCount > 0 && gi.cameraLeft)
+            modCursor = (modCursor <= 0) ? (modRowCount - 1) : (modCursor - 1);
+        if (modRowCount > 0 && gi.cameraRight)
+            modCursor = (modCursor < 0) ? 0 : (modCursor + 1) % modRowCount;
+        if (modRowCount > 0)
+            ModRegistry_Select(cursor, modCursor >= 0 ? &modRows[modCursor] : 0);
         if (gi.cameraToggle) selDone = true;
         if (gi.back) { cursor = 0; selDone = true; }   // B = default (FNAF1)
 
@@ -1371,6 +1402,26 @@ static i32 RunBootSelector() {
                 // what is still open — its own line under the bar
                 if (rd.note)
                     g_text.DrawText(kInfoX + 28, kListTop + 232, rd.note, 0xFF909090);
+
+                // v2.188: the mod sub-list for the chosen game. The
+                // current selection is accent-coloured; "< none >" is
+                // the -1 row. D-Pad Left/Right cycle it.
+                if (modRowCount > 0) {
+                    g_text.DrawText(kInfoX + 28, kListTop + 272, "mod", 0xFF7A8A96);
+                    {
+                        FaceScope fs(&g_text, FontFace::LcdSolid);
+                        char buf[80];
+                        if (modCursor < 0) {
+                            Snprintf(buf, sizeof(buf), "< none >");
+                            g_text.DrawText(kInfoX + 140, kListTop + 272, buf, 0xFF909090);
+                        } else {
+                            Snprintf(buf, sizeof(buf), "%s  (%d/%d)",
+                                     modRows[modCursor].label,
+                                     modCursor + 1, modRowCount);
+                            g_text.DrawText(kInfoX + 140, kListTop + 272, buf, accent);
+                        }
+                    }
+                }
             }
 
             // the footer — the controller in one line (the button labels
@@ -1379,6 +1430,9 @@ static i32 RunBootSelector() {
                 FaceScope fs(&g_text, FontFace::LcdSolid);
                 g_text.DrawTextCentered(628,
                     "D-PAD  move      A  launch      B  default (FNAF1)", 0xFF909090);
+                if (modRowCount > 0)
+                    g_text.DrawTextCentered(652,
+                        "D-PAD left/right  choose mod", 0xFF7A8A96);
             }
         }
         FrameEnd();
@@ -1413,7 +1467,7 @@ int main(int argc, char* argv[]){
     // v2.7.4: FIRST line of the log -- proves which sources are actually in
     // the running XEX (settles "for VS it's as if the files didn't change":
     // check this line or run APPLY_PATCH.bat from the minipatch)
-    printf("=== FNAF1-Recomp v2.187 built %s %s ===\n", __DATE__, __TIME__);
+    printf("=== FNAF1-Recomp v2.188 built %s %s ===\n", __DATE__, __TIME__);
     // v2.111: dev.ini (next to the XEX) — read once, before anything else.
     // A missing file or a missing key leaves every flag at its default.
     ReadDevIni();
@@ -1432,7 +1486,7 @@ int main(int argc, char* argv[]){
     if(!InitD3D()){ printf("FATAL: InitD3D failed\n"); return 1; }
     // v2.7.4: same version banner on the on-screen debug console (bottom of
     // the screen) -- visible without a debugger attached
-    g_debugConsole.Print("FNAF1-Recomp v2.187 (%s %s)", __DATE__, __TIME__);
+    g_debugConsole.Print("FNAF1-Recomp v2.188 (%s %s)", __DATE__, __TIME__);
     // v2.111: what dev.ini actually changed (-1 = the default was kept)
     if (g_devIniLoaded) {
         g_debugConsole.Print("dev.ini: console=%d devmenu=%d god=%d analog=%d hold=%d browser=%d tuner=%d camflash=%d",
@@ -1454,6 +1508,11 @@ int main(int argc, char* argv[]){
         g_debugConsole.Print("Pak %s: %s", AppRegistry_Get(mi)->PakName(),
                              g_pakFound[mi] ? "OK" : "not found");
     }
+
+    // v2.188: the Mod Loader — scan game:\Mods\ once, after the pak
+    // scan. The boot selector (below) lets the user pick at most one
+    // mod per game; the choice is applied at the pak load.
+    ModRegistry_Scan();
 
     // v2.32: BOOT SELECTOR — more than one bundle present? show the list.
     {
@@ -1496,6 +1555,20 @@ int main(int argc, char* argv[]){
     // like FSD or Aurora — re-enable those variants when needed)
     char pakPath[128];
     Snprintf(pakPath, sizeof(pakPath), "game:\\%s", AppRegistry_Active()->PakName());
+    // v2.188: apply the mod the boot selector chose for this game (if
+    // any). The overlay is merged over the base pak by asset name
+    // inside Load()/LoadStreaming() — no module code changes.
+    {
+        const i32 activeIdx = AppRegistry_ActiveIndex();
+        const char* modPath = ModRegistry_SelectedPath(activeIdx);
+        if (modPath) {
+            g_pak.SetOverlay(modPath);
+            g_debugConsole.Print("Mod: %s", modPath);
+            printf("Mod overlay: %s\n", modPath);
+        } else {
+            g_pak.SetOverlay(0);
+        }
+    }
     // v2.32: the module picks its loader — v2.92: every game but FNAF1
     // streams now. The eager paks crossed the 512 MB UMA pool once the
     // 8-bit sounds were expanded to 16-bit at pack time (FNAF2 died with

@@ -7,12 +7,15 @@
  * Build (from the project root) — the whole harness:
  *   g++ -std=gnu++11 -Itools/offline/stubs -Iinclude \
  *       tools/offline/main_offline.cpp \
- *       $(ls src/*.cpp | grep -v -E "src/(main|Achievements|DebugConsole|AudioSystem|AudioDecoders|AppModules|AppRegistry|InputSystem|PakLoader|Progress|RoL|SpriteBatch|TextRenderer|.*Module)\.cpp") \
+ *       $(ls src/*.cpp | grep -v -E "src/(main|Achievements|DebugConsole|AudioSystem|AudioDecoders|AppModules|AppRegistry|InputSystem|PakLoader|Progress|RoL|SpriteBatch|TextRenderer|.*Module|ModRegistry)\.cpp") \
  *       tools/offline/AchStub.cpp tools/offline/stubs/ProgressStub.cpp \
  *       -o tools/offline/offline
  *   (the stubs replace the XDK-only modules: the pak, the sprite batch,
  *   the text renderer, the progress, the achievements; the stub
- *   basetsd.h supplies the Xbox typedefs for font_atlas.h.)
+ *   basetsd.h supplies the Xbox typedefs for font_atlas.h. ModRegistry
+ *   is excluded too: it needs the real AppRegistry module table, which
+ *   the stubs do not provide; the mod-overlay merge itself is
+ *   proof-tested against the real src/PakLoader.cpp in /tmp/pakmod.)
  *
  * Run: ./offline fnaf3 <dump_images_dir> <out_dir>
  *   (the "nights" variants — fnaf2nights / fnaf3nights / fnaf4nights —

@@ -38,6 +38,10 @@ AppModule* AppRegistry_Active() {
     return s_modules[s_active];
 }
 
+i32 AppRegistry_ActiveIndex() {
+    return s_active;
+}
+
 void AppRegistry_SetActive(i32 index) {
     if (index >= 0 && index < kModuleCount) s_active = index;
 }

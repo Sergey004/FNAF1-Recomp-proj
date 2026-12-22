@@ -10,6 +10,7 @@
 
 #if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
 #include <xtl.h>
+#include <d3d9.h>
 typedef D3DDevice D3DDeviceX;
 typedef D3DTexture D3DTextureX;
 #else
@@ -32,7 +33,8 @@ struct PakLoadedTexture {
     u32 fileOff;
     u32 dataSize;
     bool gpuReady;
-};
+    u32  overlay;   // v2.188: 1 = the blob lives in the mod overlay pak
+};               // (fileOff is relative to the overlay FILE, not the base)
 
 struct PakLoadedSound {
     char name[64];
@@ -50,7 +52,8 @@ struct PakLoadedSound {
     u32  fileOff;
     bool resident;
     u32  pakFmt;     // raw pak table format (0 WAV/PCM, 2 runtime-decoded MP3/WAV)
-};
+    u32  overlay;    // v2.188: 1 = the blob lives in the mod overlay pak
+};                   // (fileOff is relative to the overlay FILE, not the base)
 
 class PakLoader {
 public:
@@ -103,6 +106,23 @@ public:
     PakLoadedSound* GetSound(int idx);
     PakLoadedSound* FindSound(const char* name);
 
+    // ---- v2.188: MOD LOADER — the overlay chain (docs/MODS.md) ----
+    // Set BEFORE Load()/LoadStreaming(). When set, the mod pak is
+    // parsed after the base pak and merged over it: textures/sounds
+    // are appended to the base tables (duplicates of a base asset
+    // name REPLACE it in place, so GetTexture(i)/GetSound(i) and the
+    // name lookup all see the mod version), and any new names are
+    // added. The overlay is read with the same loader math (eager =
+    // read whole; streaming = tables resident, blobs lazy from the
+    // mod FILE via its own FILE*), so a mod works on every game.
+    // SetOverlay(0) clears it. The mod pak is opened at load time;
+    // a bad mod is logged and skipped, the base pak still loads.
+    void SetOverlay(const char* overlayPath);
+    bool HasOverlay() const { return m_overlayPath[0] != 0; }
+    // Number of base entries the overlay replaced (diagnostics).
+    int GetOverlayReplacedCount() const { return m_overlayReplaced; }
+    int GetOverlayAddedCount() const { return m_overlayAdded; }
+
     // v2.6: sound-normalization statistics (for the debug overlay / log):
     // how many blobs carried a RIFF header, how many 16-bit payloads were
     // byte-swapped (pak written with big-endian PCM), how many 8-bit
@@ -130,6 +150,25 @@ private:
     u8* m_pakData; // keep file in memory for audio
     u32 m_pakSize;
     u32 m_pakVersion;  // v2: pak format version (1 or 2)
+
+    // ---- v2.188: mod overlay state ----
+    char m_overlayPath[128];
+    // streaming overlay: its FILE* and in-RAM resident region (the
+    // tables + name pool, same layout rule as m_pakData). Blobs are
+    // read lazily through ReadOverlayAt(), not ReadAt() — the two
+    // files must never share one FILE* position.
+    void* m_overlayFile;
+    u8*   m_overlayData;      // tables + name pool (streaming only)
+    u32   m_overlayDataSize;  // resident bytes of m_overlayData
+    int   m_overlayBaseTex;   // first texture index owned by the overlay
+    int   m_overlayBaseSnd;   // first sound index owned by the overlay
+    int   m_overlayReplaced;  // base entries replaced by the overlay
+    int   m_overlayAdded;     // new entries the overlay added
+    bool  m_overlayStreaming; // overlay parsed with LoadStreaming rules
+    u32   m_overlayVersion;   // overlay pak version (v1/v2 sound layout)
+    bool  ApplyOverlayEager(const char* overlayPath);
+    bool  ApplyOverlayStreaming(const char* overlayPath);
+    bool  ReadOverlayAt(u32 off, u32 size, u8* dst);
 
     // v2.6: owned 16-bit expansion buffers for 8-bit sounds (freed in Unload)
     struct OwnedBuf { u8* data; struct OwnedBuf* next; };

@@ -19,6 +19,7 @@ class AppModule;
 i32        AppRegistry_Count();          // 5 (FNAF1, FNAF2, FNAF3, FNAF4, SL)
 AppModule* AppRegistry_Get(i32 index);   // 0 if out of range
 AppModule* AppRegistry_Active();         // the module the core talks to
+i32        AppRegistry_ActiveIndex();    // v2.188: the index of the active module
 void       AppRegistry_SetActive(i32 index); // ignored if out of range
 
 // v2.29: SOFT pak scan (call once at boot, before any pak load). Checks

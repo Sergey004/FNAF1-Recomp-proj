@@ -10,6 +10,7 @@
                         // take the whole process down (the v2.92 console
                         // crash was exactly that). Every allocation below is
                         // nothrow and checked.
+#include "XdkCompat.h"   // Snprintf (XDK CRT predates C99 snprintf)
 
 #if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
 #include <xtl.h>
@@ -103,6 +104,15 @@ PakLoader::PakLoader()
     , m_file(0)            // v2.29 streaming state
     , m_streaming(false)
     , m_swapAll(false)
+    , m_overlayFile(0)        // v2.188: mod overlay state
+    , m_overlayData(0)
+    , m_overlayDataSize(0)
+    , m_overlayBaseTex(0)
+    , m_overlayBaseSnd(0)
+    , m_overlayReplaced(0)
+    , m_overlayAdded(0)
+    , m_overlayStreaming(false)
+    , m_overlayVersion(1)
     , m_voteCount(0)
     , m_thread(0)
     , m_wakeEvent(0)
@@ -114,6 +124,7 @@ PakLoader::PakLoader()
     , m_sQTail(0)
     , m_quit(false)
 {
+    m_overlayPath[0] = 0;   // v2.188: no overlay until SetOverlay()
 }
 
 // =====================================================================
@@ -350,6 +361,7 @@ void PakLoader::NormalizeSounds() {
         else if (v == 0) ++voteNative;
     }
     const bool swapAll = (voteSwap > voteNative) && voteSwap > 0;
+    m_swapAll = swapAll;   // v2.188: overlay sounds inherit the verdict
 
     // ---- pass 3: fix what needs fixing ---------------------------------
     for (int i = 0; i < m_numSounds; ++i) {
@@ -422,6 +434,7 @@ u32 PakLoader::LoadBE32(const u8* p)
 
 void PakLoader::Unload()
 {
+#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
     // v2.29: stop the streaming preload worker first
     if (m_thread || m_wakeEvent) {
         m_quit = true;
@@ -432,10 +445,13 @@ void PakLoader::Unload()
     }
     if (m_cs) { DeleteCriticalSection((CRITICAL_SECTION*)m_cs); delete (CRITICAL_SECTION*)m_cs; m_cs = 0; }
     if (m_loadCs) { DeleteCriticalSection((CRITICAL_SECTION*)m_loadCs); delete (CRITICAL_SECTION*)m_loadCs; m_loadCs = 0; }
+#endif   // off-Xbox the worker/CS members are always null (see LoadStreaming)
     if (m_textures) {
         for (int i = 0; i < m_numTextures; ++i) {
             if (m_textures[i].texture) {
+#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
                 ((IDirect3DTexture9*)m_textures[i].texture)->Release();
+#endif
                 m_textures[i].texture = 0;
             }
         }
@@ -470,6 +486,19 @@ void PakLoader::Unload()
     m_voteCount = 0;
     m_qHead = m_qTail = 0;
     m_quit = false;
+    // v2.188: mod overlay state — the overlay FILE* and its resident
+    // region are owned here; the overlay path itself is remembered so
+    // the next Load() can re-apply the same mod (see SetOverlay).
+    if (m_overlayFile) { fclose((FILE*)m_overlayFile); m_overlayFile = 0; }
+    delete[] m_overlayData;
+    m_overlayData = 0;
+    m_overlayDataSize = 0;
+    m_overlayBaseTex = 0;
+    m_overlayBaseSnd = 0;
+    m_overlayReplaced = 0;
+    m_overlayAdded = 0;
+    m_overlayStreaming = false;
+    m_overlayVersion = 1;
 }
 
 // ---- v2.29: GPU upload for one texture entry, shared by the eager and
@@ -552,6 +581,12 @@ bool PakLoader::Load(const char* pakPath, void* device)
     if (!pakPath || !device) return false;
     Unload();
     m_device = device;
+
+    // v2.188: remember the overlay for this load; it is applied after
+    // the base pak parses (see ApplyOverlayEager). Unload() above
+    // cleared m_overlayFile/m_overlayData but kept m_overlayPath.
+    char overlayPath[128];
+    Snprintf(overlayPath, sizeof(overlayPath), "%s", m_overlayPath);
 
     // Load file into memory (Xbox: use fopen, for large pak use XPhysicalAlloc)
     FILE* f = fopen(pakPath, "rb");
@@ -659,6 +694,19 @@ bool PakLoader::Load(const char* pakPath, void* device)
     // can submit every entry to XAudio2 as-is.
     NormalizeSounds();
 
+    // v2.188: merge the mod overlay over the base tables. It runs
+    // AFTER NormalizeSounds: overlay sounds are normalized by the same
+    // pipeline (see ApplyOverlayEager), and overlay textures are
+    // uploaded there too. A bad mod is logged and skipped.
+    if (overlayPath[0]) {
+        if (!ApplyOverlayEager(overlayPath))
+            printf("PakLoader: mod overlay '%s' skipped (base pak still loaded)\n",
+                   overlayPath);
+        else
+            printf("PakLoader: mod overlay '%s' applied: %d replaced, %d added\n",
+                   overlayPath, m_overlayReplaced, m_overlayAdded);
+    }
+
     (void)stringsOffset; (void)dataOffset;
     return true;
 }
@@ -702,6 +750,457 @@ bool PakLoader::ReadAt(u32 off, u32 size, u8* dst)
     if (m_cs) LeaveCriticalSection((CRITICAL_SECTION*)m_cs);
 #endif
     return ok;
+}
+
+// =====================================================================
+//  v2.188 MOD OVERLAY (docs/MODS.md) — a mod pak merged over the base
+//  pak by asset name. Eager overlays are read whole into a private
+//  buffer (their blobs are then normalized/uploaded exactly like the
+//  base pak's); streaming overlays keep tables+name-pool resident and
+//  read blobs lazily through their own FILE*. Overlay entries are
+//  flagged `overlay` so the ensure paths route to the right file.
+//  A duplicate name REPLACES the base entry in place (the base
+//  texture is released first); new names are appended.
+// =====================================================================
+
+void PakLoader::SetOverlay(const char* overlayPath)
+{
+    if (!overlayPath) m_overlayPath[0] = 0;
+    else Snprintf(m_overlayPath, sizeof(m_overlayPath), "%s", overlayPath);
+    // The path is remembered across Unload() so a reload re-applies
+    // the same mod; the next Load()/LoadStreaming() does the work.
+}
+
+static int OverlayFindTexture(const PakLoadedTexture* tex, int n, const char* name) {
+    for (int i = 0; i < n; ++i)
+        if (strcmp(tex[i].name, name) == 0) return i;
+    return -1;
+}
+static int OverlayFindSound(const PakLoadedSound* snd, int n, const char* name) {
+    for (int i = 0; i < n; ++i)
+        if (strcmp(snd[i].name, name) == 0) return i;
+    return -1;
+}
+
+bool PakLoader::ReadOverlayAt(u32 off, u32 size, u8* dst)
+{
+    if (!m_overlayFile || !dst) return false;
+    if (size == 0) return true;
+    // NOTE: no lock here — callers already hold m_loadCs (Ensure*).
+    const bool ok = (fseek((FILE*)m_overlayFile, (long)off, SEEK_SET) == 0) &&
+                    (fread(dst, 1, size, (FILE*)m_overlayFile) == size);
+    return ok;
+}
+
+// Eager overlay: read the whole mod pak into a private buffer, parse
+// its tables like Load() does, replace/append, upload textures and
+// normalize sounds. The buffer is freed after the merge — blobs that
+// survive (sound data) are pointed into OwnedBuf copies, so the
+// overlay buffer itself is never retained. (Textures are already in
+// the D3D pool by then.)
+bool PakLoader::ApplyOverlayEager(const char* overlayPath)
+{
+    FILE* f = fopen(overlayPath, "rb");
+    if (!f) return false;
+    fseek(f, 0, SEEK_END);
+    long sz = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    if (sz <= 32) { fclose(f); return false; }
+    u8* buf = new (std::nothrow) u8[sz];
+    if (!buf) { fclose(f); return false; }
+    if ((long)fread(buf, 1, sz, f) != sz) { fclose(f); delete[] buf; return false; }
+    fclose(f);
+
+    const u8* p = buf;
+    if (LoadBE32(p) != 0x464E4146) { delete[] buf; return false; }
+    p += 4;
+    m_overlayVersion = LoadBE32(p); p += 4;
+    const u32 numTex = LoadBE32(p); p += 4;
+    const u32 numSnd = LoadBE32(p); p += 4;
+    // numMus, numFnt, stringsOffset, dataOffset — 16 bytes, not 8:
+    // the texture table starts at offset 32.
+    p += 16;
+    if (numTex > 100000 || numSnd > 100000) { delete[] buf; return false; }
+
+    // ---- textures: replace in place or append ----
+    // Size the table first (a name that duplicates an earlier OVERLAY
+    // entry counts once — the overlay's own later entry wins), then
+    // switch to the new array and upload into it directly. The old
+    // array is kept until the switch so `baseIdx` searches see the
+    // untouched base names; newTex is zeroed so appended slots that
+    // are skipped are never read.
+    int appended = 0;
+    for (u32 i = 0; i < numTex; ++i) {
+        const u8* q = p + i * 36;
+        const char* nm = (const char*)(buf + LoadBE32(q));
+        if (OverlayFindTexture(m_textures, m_numTextures, nm) < 0) {
+            bool dupInOverlay = false;
+            for (u32 j = 0; j < i; ++j)
+                if (strcmp((const char*)(buf + LoadBE32(p + j * 36)), nm) == 0) { dupInOverlay = true; break; }
+            if (!dupInOverlay) ++appended;
+        }
+    }
+    const int newTexCount = m_numTextures + appended;
+    PakLoadedTexture* newTex = 0;
+    if (appended > 0) {
+        newTex = new (std::nothrow) PakLoadedTexture[newTexCount];
+        if (!newTex) { delete[] buf; return false; }
+        memset(newTex, 0, sizeof(PakLoadedTexture) * newTexCount);
+        memcpy(newTex, m_textures, sizeof(PakLoadedTexture) * m_numTextures);
+        // The switch: UploadTexture and every later lookup use the
+        // new array; the old one is freed only after the whole
+        // texture loop (baseIdx searches need its names).
+        PakLoadedTexture* oldTex = m_textures;
+        m_textures = newTex; m_numTextures = newTexCount;
+        int outIdx = newTexCount - appended;   // first free append slot
+        int replaced = 0;
+        for (u32 i = 0; i < numTex; ++i) {
+            const u8* q = p + i * 36;
+            PakLoadedTexture t;
+            memset(&t, 0, sizeof(t));
+            strncpy(t.name, (const char*)(buf + LoadBE32(q)), 63); t.name[63] = 0;
+            t.fileOff = LoadBE32(q + 4);
+            t.dataSize = LoadBE32(q + 8);
+            t.format = LoadBE32(q + 12);
+            t.origWidth = LoadBE32(q + 16);
+            t.origHeight = LoadBE32(q + 20);
+            t.alignedWidth = LoadBE32(q + 24);
+            t.alignedHeight = LoadBE32(q + 28);
+            t.overlay = 1;
+            t.gpuReady = false;
+
+            const int baseIdx = OverlayFindTexture(oldTex, newTexCount - appended, t.name);
+            int dst;
+            if (baseIdx >= 0) {
+                dst = baseIdx; ++replaced;
+                if (newTex[dst].texture) {
+#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
+                    ((IDirect3DTexture9*)newTex[dst].texture)->Release();
+#endif
+                    newTex[dst].texture = 0;
+                }
+                newTex[dst] = t;
+            } else {
+                dst = outIdx++;
+                newTex[dst] = t;
+            }
+            UploadTexture(dst, buf + t.fileOff);   // eager: blob in buf
+        }
+        delete[] oldTex;
+        m_overlayBaseTex = newTexCount - appended;
+        // `replaced` is reported via m_overlayReplaced at the end;
+        // stash it in a file-local so the sound pass does not lose it.
+        (void)replaced;
+        m_overlayReplaced = replaced;
+        newTex = 0;
+    } else {
+        // No new names: replace in place in the base array.
+        int replaced = 0;
+        for (u32 i = 0; i < numTex; ++i) {
+            const u8* q = p + i * 36;
+            PakLoadedTexture t;
+            memset(&t, 0, sizeof(t));
+            strncpy(t.name, (const char*)(buf + LoadBE32(q)), 63); t.name[63] = 0;
+            t.fileOff = LoadBE32(q + 4);
+            t.dataSize = LoadBE32(q + 8);
+            t.format = LoadBE32(q + 12);
+            t.origWidth = LoadBE32(q + 16);
+            t.origHeight = LoadBE32(q + 20);
+            t.alignedWidth = LoadBE32(q + 24);
+            t.alignedHeight = LoadBE32(q + 28);
+            t.overlay = 1;
+            t.gpuReady = false;
+
+            const int baseIdx = OverlayFindTexture(m_textures, m_numTextures, t.name);
+            if (baseIdx < 0) continue;   // unreachable: appended==0 means all duplicate
+            if (m_textures[baseIdx].texture) {
+#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
+                ((IDirect3DTexture9*)m_textures[baseIdx].texture)->Release();
+#endif
+                m_textures[baseIdx].texture = 0;
+            }
+            m_textures[baseIdx] = t;
+            UploadTexture(baseIdx, buf + t.fileOff);
+            ++replaced;
+        }
+        m_overlayBaseTex = m_numTextures;
+        m_overlayReplaced = replaced;
+    }
+
+    // ---- sounds: replace in place or append ----
+    const u8* sp = p + numTex * 36;
+    // v1 sound entry = 32 bytes, v2 = 36 (bits word after channels),
+    // same layout as Load()/LoadStreaming() — docs/pak_format.md.
+    const u32 entrySize = (m_overlayVersion >= 2) ? 36 : 32;
+    PakLoadedSound* newSnd = 0;
+    int newSndCount = m_numSounds;
+    int sndAppended = 0;
+    for (u32 i = 0; i < numSnd; ++i) {
+        const u8* q = sp + i * entrySize;
+        const char* nm = (const char*)(buf + LoadBE32(q));
+        if (OverlayFindSound(m_sounds, m_numSounds, nm) < 0) ++sndAppended;
+    }
+    if (sndAppended > 0) {
+        newSnd = new (std::nothrow) PakLoadedSound[m_numSounds + sndAppended];
+        if (!newSnd) { delete[] buf; return false; }
+        memcpy(newSnd, m_sounds, sizeof(PakLoadedSound) * m_numSounds);
+        newSndCount = m_numSounds + sndAppended;
+    }
+    int sndOut = m_numSounds;
+    int replaced = 0;   // sounds replaced (texture replaces counted above)
+    for (u32 i = 0; i < numSnd; ++i) {
+        const u8* q = sp + i * entrySize;
+        PakLoadedSound s;
+        memset(&s, 0, sizeof(s));
+        strncpy(s.name, (const char*)(buf + LoadBE32(q)), 63); s.name[63] = 0;
+        s.fileOff = LoadBE32(q + 4);
+        s.dataSize = LoadBE32(q + 8);
+        s.format = LoadBE32(q + 12);
+        s.sampleRate = LoadBE32(q + 16);
+        s.channels = LoadBE32(q + 20);
+        u32 bits = 16;
+        if (m_overlayVersion >= 2) { bits = LoadBE32(q + 24); }
+        s.bits = bits;
+        s.pakFmt = s.format;
+        s.overlay = 1;
+        s.resident = false;   // blob copied below, not pointed at `buf`
+
+        // Search the BASE table only (appended entries live in the
+        // same array when newSnd is set, but their names are unique
+        // by construction — a duplicate overlay name reuses the
+        // first slot, which `sndOut` already passed).
+        const int baseIdx = OverlayFindSound(newSnd ? newSnd : m_sounds,
+                                             m_numSounds, s.name);
+        int dst;
+        PakLoadedSound* tbl = newSnd ? newSnd : m_sounds;
+        if (baseIdx >= 0) {
+            dst = baseIdx; ++replaced;
+            tbl[dst] = s;
+        } else {
+            dst = sndOut++; tbl[dst] = s;
+        }
+        // Copy the blob into an OwnedBuf (normalize in place like the
+        // base bank, but only for this entry — see below).
+        u8* copy = new (std::nothrow) u8[s.dataSize ? s.dataSize : 1];
+        if (!copy) { if (newSnd) delete[] newSnd; delete[] buf; return false; }
+        if (s.dataSize) memcpy(copy, buf + s.fileOff, s.dataSize);
+        OwnedBuf* b = new (std::nothrow) OwnedBuf;
+        if (!b) { delete[] copy; if (newSnd) delete[] newSnd; delete[] buf; return false; }
+        b->data = copy; b->next = m_owned; m_owned = b;
+        tbl[dst].data = copy;
+        tbl[dst].resident = true;
+        // Normalize this one entry (same rules as NormalizeSounds
+        // passes 1/3/4, minus the pak-wide byte-order vote: overlay
+        // sounds inherit the BASE pak's verdict — a mod built with
+        // the same tool has the same byte order).
+        PakLoadedSound& e = tbl[dst];
+        if (e.pakFmt == 0 && e.data && e.dataSize >= 44) {
+            SndRiffInfo ri;
+            if (SndRiffParse(e.data, e.dataSize, ri)) {
+                e.data += ri.dataOff; e.dataSize = ri.dataSize;
+                e.sampleRate = ri.rate; e.channels = ri.channels; e.bits = ri.bits;
+                ++m_sndRiff;
+            }
+        }
+        if (e.pakFmt != 0) { e.format = 1; continue; }
+        if (!e.data || e.dataSize == 0) { e.format = 1; continue; }
+        if (e.bits == 8 || SndIsKnown8bit(e.name, e.dataSize)) {
+            const u32 n = e.dataSize;
+            u8* out = new (std::nothrow) u8[n * 2];
+            if (!out) { e.format = 1; continue; }
+            for (u32 k = 0; k < n; ++k) {
+                const int v = ((int)e.data[k] - 128) << 8;
+                out[k*2+0] = (u8)(v & 0xFF); out[k*2+1] = (u8)((v >> 8) & 0xFF);
+            }
+            OwnedBuf* ob = new (std::nothrow) OwnedBuf;
+            if (!ob) { delete[] out; e.format = 1; continue; }
+            ob->data = out; ob->next = m_owned; m_owned = ob;
+            e.data = out; e.dataSize = n * 2; e.bits = 16; e.format = 0;
+            ++m_snd8bit;
+        } else if (e.bits != 16) {
+            e.format = 1;
+        } else {
+            // The base NormalizeSounds vote decided the byte order;
+            // replay the same swap here, then the unconditional
+            // pass-4 swap (the eager path swaps every 16-bit PCM
+            // unconditionally, see NormalizeSounds pass 4).
+            if (m_swapAll) { SndSwap16InPlace(e.data, e.dataSize); ++m_sndSwapped; }
+            e.format = 0;
+        }
+        if (e.format == 0 && e.bits == 16 && e.data && e.dataSize >= 2)
+            SndSwap16InPlace(e.data, e.dataSize);
+    }
+    if (newSnd) { m_sounds = newSnd; m_numSounds = newSndCount; }
+    m_overlayBaseSnd = m_numSounds - sndAppended;
+    m_overlayReplaced += replaced;   // textures counted above
+    m_overlayAdded = appended + sndAppended;
+    m_overlayStreaming = false;
+    BuildTextureHash();   // v2.102: the overlay changed the name map
+    delete[] buf;
+    return true;
+}
+
+// Streaming overlay: keep the mod's tables + name pool resident
+// (m_overlayData, read through its own FILE*), parse them with the
+// same rules as LoadStreaming, and merge replace/append. Blobs stay
+// lazy: entries are flagged `overlay` and their ensure paths read
+// from the overlay FILE* via ReadOverlayAt(). The preload worker is
+// not started yet (ApplyOverlayStreaming runs before it), so no
+// ensure can race the table growth.
+bool PakLoader::ApplyOverlayStreaming(const char* overlayPath)
+{
+    FILE* f = fopen(overlayPath, "rb");
+    if (!f) return false;
+    fseek(f, 0, SEEK_END);
+    long sz = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    if (sz <= 32) { fclose(f); return false; }
+
+    u8 hdr[32];
+    if (fread(hdr, 1, 32, f) != 32 || LoadBE32(hdr) != 0x464E4146) {
+        fclose(f); return false;
+    }
+    const u32 numTex = LoadBE32(hdr + 8);
+    const u32 numSnd = LoadBE32(hdr + 12);
+    const u32 stringsOffset = LoadBE32(hdr + 24);
+    const u32 dataOffset = LoadBE32(hdr + 28);
+    m_overlayVersion = LoadBE32(hdr + 4);
+    if (numTex > 100000 || numSnd > 100000 ||
+        stringsOffset >= dataOffset || dataOffset > (u32)sz) {
+        fclose(f); return false;
+    }
+
+    // Resident region: header + tex table + snd table + name pool.
+    // The probe read above consumed the header, so rewind first —
+    // otherwise this read starts at offset 32 and every name offset
+    // (absolute, from file byte 0) points past the buffer.
+    m_overlayData = new (std::nothrow) u8[dataOffset];
+    if (!m_overlayData) { fclose(f); return false; }
+    fseek(f, 0, SEEK_SET);
+    if (fread(m_overlayData, 1, dataOffset, f) != dataOffset) {
+        fclose(f); delete[] m_overlayData; m_overlayData = 0; return false;
+    }
+    m_overlayFile = f;                       // keep the FILE* for blobs
+    m_overlayDataSize = dataOffset;
+    m_overlayStreaming = true;
+
+    // ---- textures: replace in place or append ----
+    int appended = 0;
+    const u8* p = m_overlayData + 32;
+    for (u32 i = 0; i < numTex; ++i) {
+        const u8* q = p + i * 36;
+        const char* nm = (const char*)(m_overlayData + LoadBE32(q));
+        if (OverlayFindTexture(m_textures, m_numTextures, nm) < 0) {
+            bool dupInOverlay = false;
+            for (u32 j = 0; j < i; ++j)
+                if (strcmp((const char*)(m_overlayData + LoadBE32(p + j * 36)), nm) == 0) { dupInOverlay = true; break; }
+            if (!dupInOverlay) ++appended;
+        }
+    }
+    const int newTexCount = m_numTextures + appended;
+    PakLoadedTexture* newTex = 0;
+    PakLoadedTexture* oldTex = 0;
+    if (appended > 0) {
+        newTex = new (std::nothrow) PakLoadedTexture[newTexCount];
+        if (!newTex) { fclose((FILE*)m_overlayFile); m_overlayFile = 0;
+                       delete[] m_overlayData; m_overlayData = 0; return false; }
+        memset(newTex, 0, sizeof(PakLoadedTexture) * newTexCount);
+        memcpy(newTex, m_textures, sizeof(PakLoadedTexture) * m_numTextures);
+        oldTex = m_textures;
+        m_textures = newTex; m_numTextures = newTexCount;
+    }
+    int outIdx = newTexCount - appended;     // first free append slot
+    int replaced = 0;
+    for (u32 i = 0; i < numTex; ++i) {
+        const u8* q = p + i * 36;
+        PakLoadedTexture t;
+        memset(&t, 0, sizeof(t));
+        strncpy(t.name, (const char*)(m_overlayData + LoadBE32(q)), 63); t.name[63] = 0;
+        t.fileOff = LoadBE32(q + 4);
+        t.dataSize = LoadBE32(q + 8);
+        t.format = LoadBE32(q + 12);
+        t.origWidth = LoadBE32(q + 16);
+        t.origHeight = LoadBE32(q + 20);
+        t.alignedWidth = LoadBE32(q + 24);
+        t.alignedHeight = LoadBE32(q + 28);
+        t.overlay = 1;
+        t.gpuReady = false;
+
+        const int baseCount = newTexCount - appended;
+        const int baseIdx = OverlayFindTexture(m_textures, baseCount, t.name);
+        int dst;
+        if (baseIdx >= 0) {
+            dst = baseIdx; ++replaced;
+            if (m_textures[dst].texture) {
+#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
+                ((IDirect3DTexture9*)m_textures[dst].texture)->Release();
+#endif
+                m_textures[dst].texture = 0;
+            }
+            m_textures[dst] = t;
+        } else {
+            dst = outIdx++;
+            m_textures[dst] = t;
+        }
+    }
+    delete[] oldTex;   // the base array was copied into newTex above
+    m_overlayBaseTex = newTexCount - appended;
+
+    // ---- sounds: replace in place or append ----
+    const u8* sp = p + numTex * 36;
+    // v1 sound entry = 32 bytes, v2 = 36 (bits word after channels),
+    // same layout as Load()/LoadStreaming() — docs/pak_format.md.
+    const u32 entrySize = (m_overlayVersion >= 2) ? 36 : 32;
+    int sndAppended = 0;
+    for (u32 i = 0; i < numSnd; ++i) {
+        const u8* q = sp + i * entrySize;
+        const char* nm = (const char*)(m_overlayData + LoadBE32(q));
+        if (OverlayFindSound(m_sounds, m_numSounds, nm) < 0) ++sndAppended;
+    }
+    const int newSndCount = m_numSounds + sndAppended;
+    PakLoadedSound* oldSnd = 0;
+    if (sndAppended > 0) {
+        PakLoadedSound* newSnd = new (std::nothrow) PakLoadedSound[newSndCount];
+        if (!newSnd) return false;
+        memset(newSnd, 0, sizeof(PakLoadedSound) * newSndCount);
+        memcpy(newSnd, m_sounds, sizeof(PakLoadedSound) * m_numSounds);
+        oldSnd = m_sounds;
+        m_sounds = newSnd; m_numSounds = newSndCount;
+    }
+    delete[] oldSnd;   // the base array was copied into the new one
+    int sndOut = newSndCount - sndAppended;
+    for (u32 i = 0; i < numSnd; ++i) {
+        const u8* q = sp + i * entrySize;
+        PakLoadedSound s;
+        memset(&s, 0, sizeof(s));
+        strncpy(s.name, (const char*)(m_overlayData + LoadBE32(q)), 63); s.name[63] = 0;
+        s.fileOff = LoadBE32(q + 4);
+        s.dataSize = LoadBE32(q + 8);
+        s.format = LoadBE32(q + 12);
+        s.sampleRate = LoadBE32(q + 16);
+        s.channels = LoadBE32(q + 20);
+        u32 bits = 16;
+        if (m_overlayVersion >= 2) { bits = LoadBE32(q + 24); }
+        s.bits = bits;
+        s.pakFmt = s.format;
+        s.overlay = 1;
+        s.data = 0;                    // lazy: ReadOverlayAt on first use
+        s.resident = false;
+        s.format = 1;                  // until loaded+normalized
+
+        const int baseCount = newSndCount - sndAppended;
+        const int baseIdx = OverlayFindSound(m_sounds, baseCount, s.name);
+        if (baseIdx >= 0) {
+            m_sounds[baseIdx] = s; ++replaced;
+        } else {
+            m_sounds[sndOut++] = s;
+        }
+    }
+    m_overlayBaseSnd = newSndCount - sndAppended;
+    m_overlayReplaced = replaced;
+    m_overlayAdded = appended + sndAppended;
+    BuildTextureHash();   // v2.102: the overlay changed the name map
+    return true;
 }
 
 // Per-sound normalization after its blob lands in RAM. Same pipeline as
@@ -785,22 +1284,36 @@ void PakLoader::EnsureTextureLoaded(int idx)
     // v2.81: one blob at a time across BOTH threads — the render thread
     // (FindTexture) and the worker used to be able to load the SAME texture
     // concurrently (double read + an unsynchronized D3D create). The winner
-    // loads, the loser re-checks and returns on the retry.
+    // loads, the loser re-checks and returns on the retry. (Off-Xbox
+    // m_loadCs stays null, so this whole block is a no-op there.)
+#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
     if (m_loadCs) EnterCriticalSection((CRITICAL_SECTION*)m_loadCs);
-    if (t.gpuReady) { if (m_loadCs) LeaveCriticalSection((CRITICAL_SECTION*)m_loadCs); return; }
+#endif
+    if (t.gpuReady) {
+#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
+        if (m_loadCs) LeaveCriticalSection((CRITICAL_SECTION*)m_loadCs);
+#endif
+        return;
+    }
     u8* staging = new (std::nothrow) u8[t.dataSize];
     if (!staging) {
         t.gpuReady = true;                    // OOM: texture stays 0, draw skips
         printf("PakLoader: tex[%d] '%s' OOM (%u bytes)\n", idx, t.name, t.dataSize);
+#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
         if (m_loadCs) LeaveCriticalSection((CRITICAL_SECTION*)m_loadCs);
+#endif
         return;
     }
-    if (!ReadAt(t.fileOff, t.dataSize, staging)) {
+    // v2.188: overlay textures read from the mod FILE*, not the base.
+    if (t.overlay ? !ReadOverlayAt(t.fileOff, t.dataSize, staging)
+                  : !ReadAt(t.fileOff, t.dataSize, staging)) {
         delete[] staging;
         t.gpuReady = true;                    // failed: mark done, texture stays 0
         printf("PakLoader: tex[%d] '%s' READ FAILED (off=%u size=%u)\n",
                idx, t.name, t.fileOff, t.dataSize);
+#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
         if (m_loadCs) LeaveCriticalSection((CRITICAL_SECTION*)m_loadCs);
+#endif
         return;
     }
     // v2.92: boot timeline — log the first lazy uploads (the streaming hang
@@ -815,7 +1328,9 @@ void PakLoader::EnsureTextureLoaded(int idx)
     }
     UploadTexture(idx, staging);
     delete[] staging;                         // UMA: it is inside the D3D texture now
+#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
     if (m_loadCs) LeaveCriticalSection((CRITICAL_SECTION*)m_loadCs);
+#endif
 }
 
 void PakLoader::EnsureSoundLoaded(int idx)
@@ -825,14 +1340,32 @@ void PakLoader::EnsureSoundLoaded(int idx)
     if (s.resident) return;
     if (!s.dataSize) { s.resident = true; s.format = 1; return; }
     // v2.81: the same one-blob-at-a-time serialization as the textures.
+    // (Off-Xbox m_loadCs stays null, so this whole block is a no-op there.)
+#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
     if (m_loadCs) EnterCriticalSection((CRITICAL_SECTION*)m_loadCs);
-    if (s.resident) { if (m_loadCs) LeaveCriticalSection((CRITICAL_SECTION*)m_loadCs); return; }
+#endif
+    if (s.resident) {
+#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
+        if (m_loadCs) LeaveCriticalSection((CRITICAL_SECTION*)m_loadCs);
+#endif
+        return;
+    }
     u8* buf = new (std::nothrow) u8[s.dataSize];
-    if (!buf) { s.resident = true; s.format = 1; if (m_loadCs) LeaveCriticalSection((CRITICAL_SECTION*)m_loadCs); return; }
-    if (!ReadAt(s.fileOff, s.dataSize, buf)) {
+    if (!buf) {
+        s.resident = true; s.format = 1;
+#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
+        if (m_loadCs) LeaveCriticalSection((CRITICAL_SECTION*)m_loadCs);
+#endif
+        return;
+    }
+    // v2.188: overlay sounds read from the mod FILE*, not the base.
+    if (s.overlay ? !ReadOverlayAt(s.fileOff, s.dataSize, buf)
+                  : !ReadAt(s.fileOff, s.dataSize, buf)) {
         delete[] buf;
         s.resident = true; s.format = 1;
+#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
         if (m_loadCs) LeaveCriticalSection((CRITICAL_SECTION*)m_loadCs);
+#endif
         return;
     }
     OwnedBuf* b = new (std::nothrow) OwnedBuf;
@@ -840,14 +1373,18 @@ void PakLoader::EnsureSoundLoaded(int idx)
         delete[] buf;
         s.resident = true;
         s.format = 1;
+#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
         if (m_loadCs) LeaveCriticalSection((CRITICAL_SECTION*)m_loadCs);
+#endif
         return;
     }
     b->data = buf; b->next = m_owned; m_owned = b;
     s.data = buf;
     NormalizeOne(idx);
     s.resident = true;
+#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
     if (m_loadCs) LeaveCriticalSection((CRITICAL_SECTION*)m_loadCs);
+#endif
 }
 
 bool PakLoader::LoadStreaming(const char* pakPath, void* device)
@@ -856,6 +1393,10 @@ bool PakLoader::LoadStreaming(const char* pakPath, void* device)
     Unload();
     m_device = device;
     m_streaming = true;
+
+    // v2.188: remember the overlay for this load (see Load()).
+    char overlayPath[128];
+    Snprintf(overlayPath, sizeof(overlayPath), "%s", m_overlayPath);
 
     FILE* f = fopen(pakPath, "rb");
     if (!f) { m_streaming = false; return false; }
@@ -965,13 +1506,31 @@ bool PakLoader::LoadStreaming(const char* pakPath, void* device)
     }
     m_swapAll = (voteSwap > voteNative) && voteSwap > 0;
 
+    // v2.188: merge the mod overlay over the base tables BEFORE the
+    // preload worker starts, so no ensure can race the table growth.
+    // Overlay entries stay lazy (their own FILE*); a bad mod is
+    // logged and skipped — the base pak still loads.
+    if (overlayPath[0]) {
+        if (!ApplyOverlayStreaming(overlayPath))
+            printf("PakLoader: mod overlay '%s' skipped (base pak still loaded)\n",
+                   overlayPath);
+        else
+            printf("PakLoader: mod overlay '%s' applied: %d replaced, %d added\n",
+                   overlayPath, m_overlayReplaced, m_overlayAdded);
+    }
+
     const char* sndTarget = "BE(360)";
     printf("PakLoader: STREAMING '%s' (%.1f MB on disk, %d KB resident; %d tex lazy, %d snd lazy; vote %d/%d, target %s)\n",
            pakPath, (double)m_pakSize / (1024.0 * 1024.0),
            (int)(dataOffset / 1024), m_numTextures, m_numSounds,
            voteSwap, voteNative, sndTarget);
 
-    // ---- background preload worker ----
+    // ---- background preload worker (XDK only) ----
+    // Off-Xbox there is no worker, no critical sections and no event:
+    // the ensure paths above stay single-threaded (m_loadCs/m_cs null)
+    // and every blob loads synchronously on first use, exactly as the
+    // eager loader does.
+#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
     m_cs = new (std::nothrow) CRITICAL_SECTION;
     InitializeCriticalSection((CRITICAL_SECTION*)m_cs);
     // v2.81: the ensure serialization CS — the render thread (FindTexture/
@@ -985,6 +1544,7 @@ bool PakLoader::LoadStreaming(const char* pakPath, void* device)
     m_thread = CreateThread(NULL, 0,
                             (LPTHREAD_START_ROUTINE)&PakLoader::PreloadThreadStatic,
                             this, 0, NULL);
+#endif
     return true;
 }
 
@@ -1040,12 +1600,12 @@ void PakLoader::PreloadThreadRun()
 void PakLoader::PreloadAsync(const char* const* texNames, int count)
 {
     if (!m_streaming || !texNames || count <= 0) return;
-#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
     for (int n = 0; n < count; ++n) {
         if (!texNames[n]) continue;
         for (int i = 0; i < m_numTextures; ++i) {
             if (strcmp(m_textures[i].name, texNames[n]) == 0) {
                 if (m_textures[i].gpuReady) break;         // already there
+#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
                 if (m_cs) EnterCriticalSection((CRITICAL_SECTION*)m_cs);
                 const int tail = m_qTail;
                 if (tail - m_qHead < kPreloadQueueCap) {
@@ -1053,6 +1613,7 @@ void PakLoader::PreloadAsync(const char* const* texNames, int count)
                 }
                 if (m_cs) LeaveCriticalSection((CRITICAL_SECTION*)m_cs);
                 if (m_wakeEvent) SetEvent((HANDLE)m_wakeEvent);
+#endif
                 break;
             }
         }
@@ -1064,7 +1625,6 @@ void PakLoader::PreloadAsync(const char* const* texNames, int count)
         }
     }
 }
-#endif
 
 // v2.78: bulk preload by table position — the room-sorted SL pak's asset
 // mapping ships per-frame index lists (sisterlocation::frameImages), so the
@@ -1072,11 +1632,12 @@ void PakLoader::PreloadAsync(const char* const* texNames, int count)
 // rules as PreloadAsync (dedup happens through gpuReady at drain time).
 void PakLoader::PreloadIndices(const int* texIdx, int count)
 {
-if (!m_streaming || !texIdx || count <= 0) return;
+    if (!m_streaming || !texIdx || count <= 0) return;
     for (int n = 0; n < count; ++n) {
         const int i = texIdx[n];
         if (i < 0 || i >= m_numTextures) continue;
         if (m_textures[i].gpuReady) continue;          // already there
+#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
         if (m_cs) EnterCriticalSection((CRITICAL_SECTION*)m_cs);
         const int tail = m_qTail;
         if (tail - m_qHead < kPreloadQueueCap) {
@@ -1084,6 +1645,7 @@ if (!m_streaming || !texIdx || count <= 0) return;
         }
         if (m_cs) LeaveCriticalSection((CRITICAL_SECTION*)m_cs);
         if (m_wakeEvent) SetEvent((HANDLE)m_wakeEvent);
+#endif
     }
     for (int n = 0; n < count; ++n) {
         const int i = texIdx[n];
@@ -1104,6 +1666,7 @@ void PakLoader::PreloadSoundIndices(const int* sndIdx, int count)
         const int i = sndIdx[n];
         if (i < 0 || i >= m_numSounds) continue;
         if (m_sounds[i].resident) continue;            // already there
+#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
         if (m_cs) EnterCriticalSection((CRITICAL_SECTION*)m_cs);
         const int tail = m_sQTail;
         if (tail - m_sQHead < kPreloadQueueCap) {
@@ -1111,6 +1674,7 @@ void PakLoader::PreloadSoundIndices(const int* sndIdx, int count)
         }
         if (m_cs) LeaveCriticalSection((CRITICAL_SECTION*)m_cs);
         if (m_wakeEvent) SetEvent((HANDLE)m_wakeEvent);
+#endif
     }
     for (int n = 0; n < count; ++n) {
         const int i = sndIdx[n];
