@@ -56,6 +56,9 @@
       <Filter>achievements_pics</Filter>
     </None>
     <None Include="FNAF1-Recomp-proj.spa" />
+    <None Include="include\third_party\README.md">
+      <Filter>Header Files\third_party</Filter>
+    </None>
   </ItemGroup>
   <ItemGroup>
     <Filter Include="Header Files\assets">
@@ -77,6 +80,15 @@
     </ClInclude>
     <ClInclude Include="include\assets\asset_mapping_sisterlocation.hpp">
       <Filter>Header Files\assets</Filter>
+    </ClInclude>
+    <ClInclude Include="include\third_party\dr_mp3.h">
+      <Filter>Header Files\third_party</Filter>
+    </ClInclude>
+    <ClInclude Include="include\third_party\dr_wav.h">
+      <Filter>Header Files\third_party</Filter>
+    </ClInclude>
+    <ClInclude Include="include\third_party\SMC.h">
+      <Filter>Header Files\third_party</Filter>
     </ClInclude>
     <ClInclude Include="include\Achievements.h">
       <Filter>Header Files</Filter>
@@ -102,6 +114,9 @@
     <ClInclude Include="include\asset_mapping.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="include\AudioDecoders.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="include\AudioSystem.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -114,7 +129,25 @@
     <ClInclude Include="include\DebugConsole.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="include\DevIni.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="include\DoorSystem.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\FIS2Game.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\FIS2Map.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\FIS2Module.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\FIS2Render.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\FIS2Scenes.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\fnaf.h">
@@ -123,25 +156,94 @@
     <ClInclude Include="include\FNAF1-Recomp-proj.spa.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="include\FNAF1Scenes.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="include\FNaF2Game.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\FNaF2Module.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\FNaF2Render.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="include\FNaF2Scene.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\FNAF2Scenes.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\FNaF3Arcade.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="include\FNaF3Game.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\FNaF3Module.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\FNaF3Office.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\FNaF3Render.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="include\FNaF3Scares.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\FNAF3Scenes.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\FNaF4Cutscenes.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="include\FNaF4Game.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\FNaF4Module.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\FNaF4Render.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="include\FNAF4Scenes.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\FNaFWorldGame.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\FNaFWorldMap.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\FNaFWorldModule.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\FNaFWorldRender.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="include\font_atlas.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\FuryRageGame.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\FuryRageMap.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\FuryRageModule.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\FuryRageRender.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\FuryRageScenes.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\FWorldExtraScenes.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\FWorldSpaceScenes.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\Game.h">
@@ -174,16 +276,37 @@
     <ClInclude Include="include\Progress.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="include\RoL.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="include\Room.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\ScreenFade.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="include\SLCut.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="include\SLGame.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="include\SLHot.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\SLModule.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="include\SLRender.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\SLRooms.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\SLScenes.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\SLWave.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\SpriteBatch.h">
@@ -201,85 +324,10 @@
     <ClInclude Include="include\XdkCompat.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\FNaFWorldGame.h">
+    <ClInclude Include="include\ModRegistry.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\FNaFWorldModule.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\FNaFWorldRender.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\FNaFWorldMap.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\AudioDecoders.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\RoL.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\FIS2Game.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\FIS2Module.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\FIS2Render.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\FIS2Scenes.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\FNAF1Scenes.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\FNAF2Scenes.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\FNAF3Scenes.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\FNAF4Scenes.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\FuryRageGame.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\FuryRageModule.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\FuryRageRender.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\FuryRageScenes.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\FWorldExtraScenes.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\FWorldSpaceScenes.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\SLScenes.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\DevIni.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\FNaF3Office.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\FNaF3Scares.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\FIS2Map.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\FuryRageMap.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\SLRooms.h">
+    <ClInclude Include="include\PakText.h">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>
@@ -404,6 +452,24 @@
     <ClCompile Include="src\FuryRageRender.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="src\FNaF2Module.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="src\FNaF3Module.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="src\FNaF4Module.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="src\SLModule.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ModRegistry.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="src\PakText.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <None Include="fonts\FONT-MAPPING.csv">
@@ -425,111 +491,6 @@
       <Filter>Fonts</Filter>
     </None>
     <None Include="fonts\Sources\UPSTREAM-SOURCES.md">
-      <Filter>Fonts</Filter>
-    </None>
-    <None Include="fonts\Windows\ARIALN.TTF">
-      <Filter>Fonts</Filter>
-    </None>
-    <None Include="fonts\Windows\ARIALNB.TTF">
-      <Filter>Fonts</Filter>
-    </None>
-    <None Include="fonts\Windows\ARIALNBI.TTF">
-      <Filter>Fonts</Filter>
-    </None>
-    <None Include="fonts\Windows\ARIALNI.TTF">
-      <Filter>Fonts</Filter>
-    </None>
-    <None Include="fonts\Windows\BKANT.TTF">
-      <Filter>Fonts</Filter>
-    </None>
-    <None Include="fonts\Windows\FONT-MAPPING-WINDOWS.csv">
-      <Filter>Fonts</Filter>
-    </None>
-    <None Include="fonts\Windows\ITCBLKAD.TTF">
-      <Filter>Fonts</Filter>
-    </None>
-    <None Include="fonts\Windows\README.md">
-      <Filter>Fonts</Filter>
-    </None>
-    <None Include="fonts\Windows\SitkaVF-Italic.ttf">
-      <Filter>Fonts</Filter>
-    </None>
-    <None Include="fonts\Windows\SitkaVF.ttf">
-      <Filter>Fonts</Filter>
-    </None>
-    <None Include="fonts\Windows\TCM_____.TTF">
-      <Filter>Fonts</Filter>
-    </None>
-    <None Include="fonts\Windows\app866.fon">
-      <Filter>Fonts</Filter>
-    </None>
-    <None Include="fonts\Windows\arial.ttf">
-      <Filter>Fonts</Filter>
-    </None>
-    <None Include="fonts\Windows\arialbd.ttf">
-      <Filter>Fonts</Filter>
-    </None>
-    <None Include="fonts\Windows\arialbi.ttf">
-      <Filter>Fonts</Filter>
-    </None>
-    <None Include="fonts\Windows\ariali.ttf">
-      <Filter>Fonts</Filter>
-    </None>
-    <None Include="fonts\Windows\consola.ttf">
-      <Filter>Fonts</Filter>
-    </None>
-    <None Include="fonts\Windows\consolab.ttf">
-      <Filter>Fonts</Filter>
-    </None>
-    <None Include="fonts\Windows\consolai.ttf">
-      <Filter>Fonts</Filter>
-    </None>
-    <None Include="fonts\Windows\consolaz.ttf">
-      <Filter>Fonts</Filter>
-    </None>
-    <None Include="fonts\Windows\l_10646.ttf">
-      <Filter>Fonts</Filter>
-    </None>
-    <None Include="fonts\Windows\tahoma.ttf">
-      <Filter>Fonts</Filter>
-    </None>
-    <None Include="fonts\Windows\tahomabd.ttf">
-      <Filter>Fonts</Filter>
-    </None>
-    <None Include="fonts\Windows\times.ttf">
-      <Filter>Fonts</Filter>
-    </None>
-    <None Include="fonts\Windows\timesbd.ttf">
-      <Filter>Fonts</Filter>
-    </None>
-    <None Include="fonts\Windows\timesbi.ttf">
-      <Filter>Fonts</Filter>
-    </None>
-    <None Include="fonts\Windows\timesi.ttf">
-      <Filter>Fonts</Filter>
-    </None>
-    <None Include="fonts\Windows\trebuc.ttf">
-      <Filter>Fonts</Filter>
-    </None>
-    <None Include="fonts\Windows\trebucbd.ttf">
-      <Filter>Fonts</Filter>
-    </None>
-    <None Include="fonts\Windows\trebucbi.ttf">
-      <Filter>Fonts</Filter>
-    </None>
-    <None Include="fonts\Windows\trebucit.ttf">
-      <Filter>Fonts</Filter>
-    </None>
-    <None Include="fonts\Windows\verdana.ttf">
-      <Filter>Fonts</Filter>
-    </None>
-    <None Include="fonts\Windows\verdanab.ttf">
-      <Filter>Fonts</Filter>
-    </None>
-    <None Include="fonts\Windows\verdanai.ttf">
-      <Filter>Fonts</Filter>
-    </None>
-    <None Include="fonts\Windows\vga866.fon">
       <Filter>Fonts</Filter>
     </None>
     <None Include="fonts\Tools\Get-OptionalFonts.ps1">
