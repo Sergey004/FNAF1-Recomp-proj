@@ -19,7 +19,7 @@ header (32 bytes)
   u32 version      = 1     ; current writer; v2 remains readable as legacy
   u32 numTex
   u32 numSnd
-  u32 numMus       = 0
+  u32 numTxt       ; v2.191: repurposed dead `numMus`; 0 in base paks
   u32 numFnt       = 0
   u32 stringsOffset   ; absolute offset of the name pool
   u32 dataOffset      ; absolute offset of the first data blob
@@ -40,8 +40,22 @@ sound entry
                  inserted AFTER `channels`. The current writer does not
                  emit v2; the loader still accepts an old v2 pak.
 
+text entry (16 bytes, numTxt times; v2.191, immediately after the
+           sound table, before the name pool)
+  u32 nameOffset      ; absolute, NUL-terminated string
+  u32 dataOffset      ; absolute
+  u32 dataSize
+  u32 encoding        ; 0 = UTF-8, 1 = UTF-16LE (no BOM either way)
+
 name pool             ; every name, NUL-terminated, packed in entry order
-data blobs            ; textures then sounds, each 16-byte aligned
+data blobs            ; textures, then sounds, then texts,
+                      ; each 16-byte aligned
+
+Text entries are purely additive: old readers jump straight to
+`stringsOffset`, so a reader that predates v2.191 skips the table
+without noticing. Base paks ship zero text entries; localized text
+arrives through mod overlays (`PakLoader::FindText`, `PakText_Get`
+— see `docs/LOCALIZATION.md`).
 ```
 
 The current writer emits **v1**. A complete RIFF/WAVE blob already carries

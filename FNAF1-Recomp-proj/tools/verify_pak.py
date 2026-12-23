@@ -19,11 +19,12 @@ DUMP = sys.argv[2] if len(sys.argv) > 2 else "Images"
 data = open(PAK, "rb").read()
 def be32(off): return struct.unpack_from(">I", data, off)[0]
 
-magic, ver, numTex, numSnd, numMus, numFnt, strOff, datOff = (
+magic, ver, numTex, numSnd, numTxt, numFnt, strOff, datOff = (
     be32(0), be32(4), be32(8), be32(12), be32(16), be32(20), be32(24), be32(28))
+# be32(16) is numTxt since v2.191 (the dead numMus field, repurposed).
 assert magic == 0x464E4146, hex(magic)
 print(f"magic FNAF ok, version {ver}, textures {numTex}, sounds {numSnd}, "
-      f"strings@{strOff}, data@{datOff}, total {len(data)/1e6:.1f} MB")
+      f"texts {numTxt}, strings@{strOff}, data@{datOff}, total {len(data)/1e6:.1f} MB")
 
 # ---- parse texture entries exactly like PakLoader::Load
 tex = []
@@ -49,8 +50,17 @@ for i in range(numSnd):
     end = data.index(0, nameOff)
     snd.append(dict(name=data[nameOff:end].decode(), off=dOff, size=dSize,
                     fmt=fmt, sr=sr, ch=ch, bits=bits))
+# v2.191: text entries (16 bytes) between the sound table and the name
+# pool; numTxt == 0 in base paks, so this loop is a no-op there.
+txt = []
+for i in range(numTxt):
+    nameOff, dOff, dSize, enc = (be32(p+4*k) for k in range(4))
+    p += 16
+    assert enc in (0, 1), f"text {i} encoding {enc}"
+    end = data.index(0, nameOff)
+    txt.append(dict(name=data[nameOff:end].decode(), off=dOff, size=dSize, enc=enc))
 assert p <= strOff, "entries overlap string pool"
-print(f"entries parsed: {len(tex)} tex, {len(snd)} snd; entry tables end at {p} <= strings {strOff}")
+print(f"entries parsed: {len(tex)} tex, {len(snd)} snd, {len(txt)} txt; entry tables end at {p} <= strings {strOff}")
 
 # ---- sound payloads: complete RIFF/WAVE or intentional runtime MP3
 def wav_info(blob):

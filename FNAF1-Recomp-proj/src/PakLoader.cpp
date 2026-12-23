@@ -94,6 +94,8 @@ PakLoader::PakLoader()
     , m_texHashMask(-1)
     , m_sounds(0)
     , m_numSounds(0)
+    , m_texts(0)        // v2.191
+    , m_numTexts(0)
     , m_pakData(0)
     , m_pakSize(0)
     , m_pakVersion(1)  // default to v1 for backward compat
@@ -182,6 +184,10 @@ void PakLoader::Unload()
         delete[] m_sounds;
         m_sounds = 0;
     }
+    // v2.191: text blobs are inside m_pakData (base) or OwnedBuf copies
+    // (overlay) — never owned by the table itself.
+    delete[] m_texts;
+    m_texts = 0;
     if (m_pakData) {
         // Use XPhysicalAlloc? For now free with delete
         delete[] m_pakData;
@@ -190,6 +196,7 @@ void PakLoader::Unload()
     FreeOwned();
     m_numTextures = 0;
     m_numSounds = 0;
+    m_numTexts = 0;     // v2.191
     m_device = 0;
     m_pakSize = 0;
     // v2.29 streaming state
@@ -318,11 +325,16 @@ bool PakLoader::Load(const char* pakPath, void* device)
     u32 version = LoadBE32(p); p += 4;
     u32 numTex = LoadBE32(p); p += 4;
     u32 numSnd = LoadBE32(p); p += 4;
-    u32 numMus = LoadBE32(p); p += 4;
+    // v2.191: the old numMus word (header offset 16) is repurposed as
+    // numTxt — a 16-byte text entry table (nameOffset, dataOffset,
+    // dataSize, encoding) sits between the sound table and the name
+    // pool. All existing paks ship 0 here and the text table is
+    // empty, so stringsOffset/dataOffset are unchanged.
+    u32 numTxt = LoadBE32(p); p += 4;
     u32 numFnt = LoadBE32(p); p += 4;
     u32 stringsOffset = LoadBE32(p); p += 4;
     u32 dataOffset = LoadBE32(p); p += 4;
-    (void)numMus; (void)numFnt;
+    (void)numFnt;
     // v2: the pak version decides the sound-table layout (v2 adds the
     // bit-depth word per sound). Without this the v2 table would be read
     // with a 4-byte-per-entry shift and every sound would be garbage.
@@ -330,6 +342,7 @@ bool PakLoader::Load(const char* pakPath, void* device)
 
     m_numTextures = (int)numTex;
     m_numSounds = (int)numSnd;
+    m_numTexts = (int)numTxt;
     if (m_numTextures > 0) {
         m_textures = new (std::nothrow) PakLoadedTexture[m_numTextures];
         if (!m_textures) { Unload(); return false; }
@@ -339,6 +352,11 @@ bool PakLoader::Load(const char* pakPath, void* device)
         m_sounds = new (std::nothrow) PakLoadedSound[m_numSounds];
         if (!m_sounds) { Unload(); return false; }
         memset(m_sounds, 0, sizeof(PakLoadedSound)*m_numSounds);
+    }
+    if (m_numTexts > 0) {
+        m_texts = new (std::nothrow) PakLoadedText[m_numTexts];
+        if (!m_texts) { Unload(); return false; }
+        memset(m_texts, 0, sizeof(PakLoadedText)*m_numTexts);
     }
 
     // Texture entries: 9 *4 =36 bytes each
@@ -398,6 +416,25 @@ bool PakLoader::Load(const char* pakPath, void* device)
         m_sounds[i].fileOff = dataOff;   // v2.29
         m_sounds[i].resident = true;     // eager mode: blob is inside m_pakData
         m_sounds[i].pakFmt = fmt;
+    }
+
+    // Text entries (v2.191): 12 bytes each — nameOffset, dataOffset,
+    // dataSize, encoding (0 = UTF-8, 1 = UTF-16LE). The blob is inside
+    // m_pakData (eager), so a pointer suffices; streaming paks read it
+    // lazily in EnsureTextLoaded. Base paks ship 0 entries.
+    for (int i = 0; i < m_numTexts; ++i) {
+        const u32 nameOff = LoadBE32(p); p += 4;
+        const u32 dOff = LoadBE32(p); p += 4;
+        const u32 dSize = LoadBE32(p); p += 4;
+        const u32 enc = LoadBE32(p); p += 4;
+        const char* nameStr = (const char*)(m_pakData + nameOff);
+        strncpy(m_texts[i].name, nameStr, 63);
+        m_texts[i].name[63] = '\0';
+        m_texts[i].data = (u8*)(m_pakData + dOff);
+        m_texts[i].dataSize = dSize;
+        m_texts[i].fileOff = dOff;
+        m_texts[i].encoding = enc;
+        m_texts[i].overlay = 0;
     }
 
     // v2.190: decoder-first — sounds stay raw (RIFF/MP3/headerless PCM)
@@ -491,6 +528,11 @@ static int OverlayFindSound(const PakLoadedSound* snd, int n, const char* name) 
         if (strcmp(snd[i].name, name) == 0) return i;
     return -1;
 }
+static int OverlayFindText(const PakLoadedText* t, int n, const char* name) {
+    for (int i = 0; i < n; ++i)
+        if (strcmp(t[i].name, name) == 0) return i;
+    return -1;
+}
 
 bool PakLoader::ReadOverlayAt(u32 off, u32 size, u8* dst)
 {
@@ -527,10 +569,12 @@ bool PakLoader::ApplyOverlayEager(const char* overlayPath)
     m_overlayVersion = LoadBE32(p); p += 4;
     const u32 numTex = LoadBE32(p); p += 4;
     const u32 numSnd = LoadBE32(p); p += 4;
-    // numMus, numFnt, stringsOffset, dataOffset — 16 bytes, not 8:
+    // v2.191: the old numMus word is numTxt (text table follows the
+    // sound table). numFnt, stringsOffset, dataOffset — 12 bytes:
     // the texture table starts at offset 32.
-    p += 16;
-    if (numTex > 100000 || numSnd > 100000) { delete[] buf; return false; }
+    const u32 numTxt = LoadBE32(p); p += 4;
+    p += 12;
+    if (numTex > 100000 || numSnd > 100000 || numTxt > 100000) { delete[] buf; return false; }
 
     // ---- textures: replace in place or append ----
     // Size the table first (a name that duplicates an earlier OVERLAY
@@ -709,6 +753,80 @@ bool PakLoader::ApplyOverlayEager(const char* overlayPath)
     m_overlayBaseSnd = m_numSounds - sndAppended;
     m_overlayReplaced += replaced;   // textures counted above
     m_overlayAdded = appended + sndAppended;
+
+    // ---- texts: replace in place or append (v2.191) ----
+    // Text table follows the sound table; entry = nameOffset, dataOffset,
+    // dataSize, encoding. The overlay buffer is freed on return, so a
+    // surviving blob is copied into an OwnedBuf, like overlay sounds.
+    if (numTxt > 0) {
+        const u8* tp = sp + numSnd * entrySize;
+        int txtAppended = 0;
+        int txtReplaced = 0;   // separate from the sound pass's `replaced`
+        for (u32 i = 0; i < numTxt; ++i) {
+            const char* nm = (const char*)(buf + LoadBE32(tp + i * 16));
+            if (OverlayFindText(m_texts, m_numTexts, nm) < 0) {
+                bool dupInOverlay = false;
+                for (u32 j = 0; j < i; ++j)
+                    if (strcmp((const char*)(buf + LoadBE32(tp + j * 16)), nm) == 0) { dupInOverlay = true; break; }
+                if (!dupInOverlay) ++txtAppended;
+            }
+        }
+        PakLoadedText* newTxt = 0;
+        if (txtAppended > 0) {
+            newTxt = new (std::nothrow) PakLoadedText[m_numTexts + txtAppended];
+            if (!newTxt) { delete[] buf; return false; }
+            memset(newTxt, 0, sizeof(PakLoadedText) * (m_numTexts + txtAppended));
+            memcpy(newTxt, m_texts, sizeof(PakLoadedText) * m_numTexts);
+            PakLoadedText* oldTxt = m_texts;
+            m_texts = newTxt; m_numTexts += txtAppended;
+            int txtOut = m_numTexts - txtAppended;
+            const int txtBaseCount = txtOut;   // entries that existed before this pass
+            for (u32 i = 0; i < numTxt; ++i) {
+                const u8* q = tp + i * 16;
+                PakLoadedText t; memset(&t, 0, sizeof(t));
+                strncpy(t.name, (const char*)(buf + LoadBE32(q)), 63); t.name[63] = 0;
+                t.fileOff = LoadBE32(q + 4);
+                t.dataSize = LoadBE32(q + 8);
+                t.encoding = LoadBE32(q + 12);
+                t.overlay = 1;
+                const int baseIdx = OverlayFindText(m_texts, m_numTexts, t.name);
+                const int dst = (baseIdx >= 0) ? baseIdx : txtOut++;
+                if (baseIdx >= 0 && baseIdx < txtBaseCount) ++txtReplaced;   // a base entry
+                m_texts[dst] = t;
+            u8* copy = new (std::nothrow) u8[t.dataSize ? t.dataSize : 1];
+            if (!copy) { delete[] oldTxt; delete[] buf; return false; }
+            if (t.dataSize) memcpy(copy, buf + t.fileOff, t.dataSize);
+            OwnedBuf* b = new (std::nothrow) OwnedBuf;
+            if (!b) { delete[] copy; delete[] oldTxt; delete[] buf; return false; }
+            b->data = copy; b->next = m_owned; m_owned = b;
+            m_texts[dst].data = copy;
+            }
+        delete[] oldTxt;
+    } else {
+        for (u32 i = 0; i < numTxt; ++i) {
+            const u8* q = tp + i * 16;
+            PakLoadedText t; memset(&t, 0, sizeof(t));
+            strncpy(t.name, (const char*)(buf + LoadBE32(q)), 63); t.name[63] = 0;
+            t.fileOff = LoadBE32(q + 4);
+            t.dataSize = LoadBE32(q + 8);
+            t.encoding = LoadBE32(q + 12);
+            t.overlay = 1;
+            const int dst = OverlayFindText(m_texts, m_numTexts, t.name);
+            if (dst < 0) continue;
+            u8* copy = new (std::nothrow) u8[t.dataSize ? t.dataSize : 1];
+            if (!copy) { delete[] buf; return false; }
+            if (t.dataSize) memcpy(copy, buf + t.fileOff, t.dataSize);
+            OwnedBuf* b = new (std::nothrow) OwnedBuf;
+            if (!b) { delete[] copy; delete[] buf; return false; }
+            b->data = copy; b->next = m_owned; m_owned = b;
+            m_texts[dst] = t;
+            m_texts[dst].data = copy;
+            ++txtReplaced;
+        }
+    }
+        m_overlayAdded += txtAppended;
+        m_overlayReplaced += txtReplaced;   // text replaces counted above
+    }
     m_overlayStreaming = false;
     BuildTextureHash();   // v2.102: the overlay changed the name map
     delete[] buf;
@@ -737,10 +855,11 @@ bool PakLoader::ApplyOverlayStreaming(const char* overlayPath)
     }
     const u32 numTex = LoadBE32(hdr + 8);
     const u32 numSnd = LoadBE32(hdr + 12);
+    const u32 numTxt = LoadBE32(hdr + 16);   // v2.191: was numMus
     const u32 stringsOffset = LoadBE32(hdr + 24);
     const u32 dataOffset = LoadBE32(hdr + 28);
     m_overlayVersion = LoadBE32(hdr + 4);
-    if (numTex > 100000 || numSnd > 100000 ||
+    if (numTex > 100000 || numSnd > 100000 || numTxt > 100000 ||
         stringsOffset >= dataOffset || dataOffset > (u32)sz) {
         fclose(f); return false;
     }
@@ -874,6 +993,59 @@ bool PakLoader::ApplyOverlayStreaming(const char* overlayPath)
     m_overlayBaseSnd = newSndCount - sndAppended;
     m_overlayReplaced = replaced;
     m_overlayAdded = appended + sndAppended;
+
+    // ---- texts: replace in place or append (v2.191) ----
+    // Text table follows the sound table (16-byte entries). The
+    // resident region (m_overlayData) covers header+tables+name pool,
+    // so a name offset is valid there; blobs stay lazy and are read
+    // through ReadOverlayAt on first FindText.
+    if (numTxt > 0) {
+        const u8* tp = sp + numSnd * entrySize;
+        int txtAppended = 0;
+        int txtReplaced = 0;   // separate from the texture/sound `replaced`
+        for (u32 i = 0; i < numTxt; ++i) {
+            const char* nm = (const char*)(m_overlayData + LoadBE32(tp + i * 16));
+            if (OverlayFindText(m_texts, m_numTexts, nm) < 0) {
+                bool dupInOverlay = false;
+                for (u32 j = 0; j < i; ++j)
+                    if (strcmp((const char*)(m_overlayData + LoadBE32(tp + j * 16)), nm) == 0) { dupInOverlay = true; break; }
+                if (!dupInOverlay) ++txtAppended;
+            }
+        }
+        const int baseCount = m_numTexts;   // m_numTexts is still the base count here
+        PakLoadedText* oldTxt = 0;
+        if (txtAppended > 0) {
+            PakLoadedText* newTxt = new (std::nothrow) PakLoadedText[baseCount + txtAppended];
+            if (!newTxt) return false;
+            memset(newTxt, 0, sizeof(PakLoadedText) * (baseCount + txtAppended));
+            memcpy(newTxt, m_texts, sizeof(PakLoadedText) * baseCount);
+            oldTxt = m_texts;
+            m_texts = newTxt;   // m_numTexts updated only after the loop
+        }
+        int appendIdx = baseCount;
+        for (u32 i = 0; i < numTxt; ++i) {
+            const u8* q = tp + i * 16;
+            PakLoadedText t; memset(&t, 0, sizeof(t));
+            strncpy(t.name, (const char*)(m_overlayData + LoadBE32(q)), 63); t.name[63] = 0;
+            t.fileOff = LoadBE32(q + 4);
+            t.dataSize = LoadBE32(q + 8);
+            t.encoding = LoadBE32(q + 12);
+            t.overlay = 1;
+            t.data = 0;   // lazy: ReadOverlayAt on first FindText
+            const int dst = OverlayFindText(m_texts, baseCount, t.name);
+            if (dst >= 0) {
+                m_texts[dst] = t; ++txtReplaced;
+            } else if (txtAppended > 0) {
+                m_texts[appendIdx++] = t;
+            }
+        }
+        if (txtAppended > 0) {
+            delete[] oldTxt;
+            m_numTexts += txtAppended;
+        }
+        m_overlayReplaced += txtReplaced;   // text replaces counted above
+        m_overlayAdded += txtAppended;
+    }
     BuildTextureHash();   // v2.102: the overlay changed the name map
     return true;
 }
@@ -1022,12 +1194,13 @@ bool PakLoader::LoadStreaming(const char* pakPath, void* device)
     if (!ReadAt(0, 32, hdr) || LoadBE32(hdr) != 0x464E4146) { Unload(); return false; }
     const u32 numTex = LoadBE32(hdr + 8);
     const u32 numSnd = LoadBE32(hdr + 12);
+    const u32 numTxt = LoadBE32(hdr + 16);   // v2.191: was numMus
     const u32 stringsOffset = LoadBE32(hdr + 24);
     const u32 dataOffset    = LoadBE32(hdr + 28);
     // v2: the pak version decides the sound-table layout (v2 adds the
     // bit-depth word per sound) — same rule as the eager loader.
     m_pakVersion = LoadBE32(hdr + 4);
-    if (numTex > 100000 || numSnd > 100000 ||
+    if (numTex > 100000 || numSnd > 100000 || numTxt > 100000 ||
         stringsOffset >= dataOffset || dataOffset > m_pakSize) { Unload(); return false; }
 
     // ---- resident region: header + tex table + snd table + name pool ----
@@ -1037,6 +1210,7 @@ bool PakLoader::LoadStreaming(const char* pakPath, void* device)
 
     m_numTextures = (int)numTex;
     m_numSounds = (int)numSnd;
+    m_numTexts = (int)numTxt;
     if (m_numTextures > 0) {
         m_textures = new (std::nothrow) PakLoadedTexture[m_numTextures];
         if (!m_textures) { Unload(); return false; }
@@ -1046,6 +1220,11 @@ bool PakLoader::LoadStreaming(const char* pakPath, void* device)
         m_sounds   = new (std::nothrow) PakLoadedSound[m_numSounds];
         if (!m_sounds) { Unload(); return false; }
         memset(m_sounds,   0, sizeof(PakLoadedSound)   * m_numSounds);
+    }
+    if (m_numTexts > 0) {
+        m_texts = new (std::nothrow) PakLoadedText[m_numTexts];
+        if (!m_texts) { Unload(); return false; }
+        memset(m_texts, 0, sizeof(PakLoadedText) * m_numTexts);
     }
 
     const u8* p = m_pakData + 32;
@@ -1096,6 +1275,25 @@ bool PakLoader::LoadStreaming(const char* pakPath, void* device)
         m_sounds[i].fileOff = dataOff;
         m_sounds[i].resident = false;
         m_sounds[i].pakFmt = fmt;
+    }
+
+    // Text entries (v2.191): 12 bytes each — nameOffset, dataOffset,
+    // dataSize, encoding. The resident region ends at dataOffset, so
+    // names resolve in m_pakData but the blob itself is read lazily
+    // on first FindText (EnsureTextLoaded).
+    for (int i = 0; i < m_numTexts; ++i) {
+        const u32 nameOff = LoadBE32(p); p += 4;
+        const u32 dOff = LoadBE32(p); p += 4;
+        const u32 dSize = LoadBE32(p); p += 4;
+        const u32 enc = LoadBE32(p); p += 4;
+        const char* nameStr = (const char*)(m_pakData + nameOff);
+        strncpy(m_texts[i].name, nameStr, 63);
+        m_texts[i].name[63] = '\0';
+        m_texts[i].data = 0;              // lazy: ReadAt on first FindText
+        m_texts[i].dataSize = dSize;
+        m_texts[i].fileOff = dOff;
+        m_texts[i].encoding = enc;
+        m_texts[i].overlay = 0;
     }
 
     // v2.190: decoder-first — no load-time byte-order vote: decoders
@@ -1347,6 +1545,72 @@ PakLoadedSound* PakLoader::FindSound(const char* name) {
         if(strcmp(m_sounds[i].name, name)==0) {
             if (m_streaming && !m_sounds[i].resident) EnsureSoundLoaded(i);      // v2.29
             return &m_sounds[i];
+        }
+    }
+    return 0;
+}
+
+// v2.191: text blobs are tiny (a few KB at most). In streaming mode
+// the entry's data stays 0 until first use, then is read into an
+// owned buffer via ReadAt/ReadOverlayAt, like streaming sounds. In
+// eager mode data already points into m_pakData (or an overlay
+// OwnedBuf), so EnsureTextLoaded is a no-op.
+void PakLoader::EnsureTextLoaded(int idx)
+{
+    if (idx < 0 || idx >= m_numTexts) return;
+    PakLoadedText& t = m_texts[idx];
+    if (t.data) return;
+    if (!t.dataSize) return;
+#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
+    if (m_loadCs) EnterCriticalSection((CRITICAL_SECTION*)m_loadCs);
+#endif
+    if (t.data) {
+#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
+        if (m_loadCs) LeaveCriticalSection((CRITICAL_SECTION*)m_loadCs);
+#endif
+        return;
+    }
+    u8* buf = new (std::nothrow) u8[t.dataSize];
+    if (!buf) {
+#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
+        if (m_loadCs) LeaveCriticalSection((CRITICAL_SECTION*)m_loadCs);
+#endif
+        return;
+    }
+    if (t.overlay ? !ReadOverlayAt(t.fileOff, t.dataSize, buf)
+                  : !ReadAt(t.fileOff, t.dataSize, buf)) {
+        delete[] buf;
+#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
+        if (m_loadCs) LeaveCriticalSection((CRITICAL_SECTION*)m_loadCs);
+#endif
+        return;
+    }
+    OwnedBuf* b = new (std::nothrow) OwnedBuf;
+    if (!b) {
+        delete[] buf;
+#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
+        if (m_loadCs) LeaveCriticalSection((CRITICAL_SECTION*)m_loadCs);
+#endif
+        return;
+    }
+    b->data = buf; b->next = m_owned; m_owned = b;
+    t.data = buf;
+#if defined(_XBOX) || defined(_XBOX360) || defined(_M_PPCBE)
+    if (m_loadCs) LeaveCriticalSection((CRITICAL_SECTION*)m_loadCs);
+#endif
+}
+
+int PakLoader::GetTextCount() const { return m_numTexts; }
+PakLoadedText* PakLoader::GetText(int idx) {
+    if (idx < 0 || idx >= m_numTexts) return 0;
+    return &m_texts[idx];
+}
+PakLoadedText* PakLoader::FindText(const char* name) {
+    if (!name) return 0;
+    for (int i = 0; i < m_numTexts; ++i) {
+        if (strcmp(m_texts[i].name, name) == 0) {
+            EnsureTextLoaded(i);
+            return &m_texts[i];
         }
     }
     return 0;

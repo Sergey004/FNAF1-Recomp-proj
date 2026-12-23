@@ -16,6 +16,7 @@
 #include "FNaF4Game.h"
 #include "FNaF4Cutscenes.h"   // v2.153: the generated cutscene world tiles
 #include "PakLoader.h"
+#include "PakText.h"   // v2.191: mod text entries with hardcoded fallback
 #include "SpriteBatch.h"
 #include "TextRenderer.h"
 #include "XdkCompat.h"
@@ -948,8 +949,12 @@ void FNaF4Render::RenderCutscene(const FNaF4Game& game) {
         // regular weight, the same face the 360 has), so the port uses it.
         // Labeled deviation from the dump's font index.
         FaceScope fs(m_text, FontFace::BookAntiqua);
-        const char* line = Fnaf4CsLineText(cs.curLine);
-        if (line)
+        // v2.191: mod text entry wins when present; otherwise the dump
+        // string in Fnaf4CsLineText is the fallback (docs/LOCALIZATION.md).
+        char key[32];
+        Snprintf(key, sizeof(key), "fnaf4_cs_%02d", cs.curLine);
+        const char* line = PakText_Get(m_pak, key, Fnaf4CsLineText(cs.curLine));
+        if (line && line[0])
             F4DrawText(m_text, 150.0f, 110.0f, line, Fnaf4CsLineColor(cs.curLine));
     }
     if (cs.done) Draw(976, 0.0f, 0.0f, 1024.0f, 768.0f, 0xFFFFFFFF);
@@ -1000,7 +1005,11 @@ void FNaF4Render::RenderEnding(const FNaF4Game& game) {
         // deviation, see the cutscene's note).
         FaceScope fs(m_text, FontFace::BookAntiqua);
         const i32 row = game.GetEndLine();
-        const char* line = Fnaf4EndLineText(row);
+        // v2.191: mod text entry wins when present; otherwise the dump
+        // string in Fnaf4EndLineText is the fallback.
+        char key[32];
+        Snprintf(key, sizeof(key), "fnaf4_end_%02d", row);
+        const char* line = PakText_Get(m_pak, key, Fnaf4EndLineText(row));
         if (line)
             // v2.187: whole string, instantly — the dump's groups 21-35
             // set the talk box to the full line when the counter bumps.

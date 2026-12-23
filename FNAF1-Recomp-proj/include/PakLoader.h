@@ -58,6 +58,15 @@ struct PakLoadedSound {
     u32  overlay;    // v2.188: 1 = the blob lives in the mod overlay pak
 };                   // (fileOff is relative to the overlay FILE, not the base)
 
+struct PakLoadedText {
+    char name[64];
+    u8*  data;      // text bytes (raw; UTF-8/UTF-16LE as stored in the pak)
+    u32  dataSize;
+    u32  fileOff;   // absolute offset of the blob in the pak it came from
+    u32  encoding;  // 0 = UTF-8, 1 = UTF-16LE
+    u32  overlay;   // v2.191: 1 = the blob lives in the mod overlay pak
+};                   // (fileOff is relative to the overlay FILE, not the base)
+
 class PakLoader {
 public:
     PakLoader();
@@ -109,6 +118,20 @@ public:
     PakLoadedSound* GetSound(int idx);
     PakLoadedSound* FindSound(const char* name);
 
+    // ---- v2.191: TEXT entries (localization) ----
+    // Text entries are looked up by name and returned raw (UTF-8 or
+    // UTF-16LE bytes as stored); the caller decodes. Base paks ship
+    // with zero text entries — strings stay hardcoded with fallback
+    // (see docs/MODS.md). A mod pak can REPLACE the text for a known
+    // name (same replace/append merge as textures/sounds) and the
+    // lookup then returns the mod's bytes; a missing entry returns
+    // NULL and the caller uses its hardcoded fallback.
+    int GetTextCount() const;
+    PakLoadedText* GetText(int idx);
+    // FindText ensures the blob is resident first (streaming mode:
+    // read from the base/overlay FILE into an owned buffer).
+    PakLoadedText* FindText(const char* name);
+
     // ---- v2.188: MOD LOADER — the overlay chain (docs/MODS.md) ----
     // Set BEFORE Load()/LoadStreaming(). When set, the mod pak is
     // parsed after the base pak and merged over it: textures/sounds
@@ -142,6 +165,8 @@ private:
     static u32 HashTextureName(const char* name);
     PakLoadedSound* m_sounds;
     int m_numSounds;
+    PakLoadedText* m_texts;   // v2.191
+    int m_numTexts;
     u8* m_pakData; // keep file in memory for audio
     u32 m_pakSize;
     u32 m_pakVersion;  // v2: pak format version (1 or 2)
@@ -174,6 +199,9 @@ private:
     void FreeOwned();
 
     // ---- v2.29 streaming mode internals ----
+    // v2.191: text blob loader, shared by the eager/streaming ensure
+    // paths. data==0 marks a not-yet-read entry in streaming mode.
+    void EnsureTextLoaded(int idx);
     void* m_file;            // FILE* of the open pak (streaming mode)
     bool  m_streaming;
     // background preload (XDK): ring queues of texture AND sound indices +

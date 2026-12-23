@@ -3,6 +3,31 @@
 Notes on what is done and what is left. Versions match the code
 comment tags (`v2.8`, `v2.14`, …, `v2.32`) and the historical notes.
 
+## v2.191 — Text entries in the pak (localization via mods)
+
+- New additive pak section: a 16-byte text table (nameOffset,
+  dataOffset, dataSize, encoding; 0 = UTF-8, 1 = UTF-16LE) between
+  the sound table and the name pool, counted in the header word
+  that was the dead `numMus` field. Old readers jump to
+  `stringsOffset`, so existing paks load unchanged; base paks ship
+  zero text entries. `PakLoader::FindText()` returns a
+  `PakLoadedText*` or NULL; overlays replace by name or append,
+  like textures and sounds, in both eager and streaming modes.
+- `PakText_Get()` decodes an entry into a display string for the
+  ASCII-only font atlas (Cyrillic is transliterated, other
+  non-ASCII becomes `?`) and falls back to a hardcoded English
+  string when no entry exists. FNaF4's cutscene and ending talk
+  boxes (`fnaf4_cs_NN`, `fnaf4_end_NN`) now resolve through it.
+- CTFAK `modpack` gains kind `"text"`: a UTF-8 file becomes a
+  text entry (`format: "utf16le"` converts it). This makes a
+  localizer a plain mod — translated WAV/MP3 sounds via the
+  existing sound kind, translated strings via text entries.
+  `docs/LOCALIZATION.md` documents the names and workflow.
+- Verified: host proof for `PakLoader` (eager + streaming,
+  replace/append, counters) and `PakText` (fallback,
+  transliteration); CTFAK test suite (90 tests) including the
+  new text-entry test. Xbox build not checked here.
+
 ## v2.190 — Audio: decoder-first — every sound through AudioDecoders
 
 - `PakLoader` no longer normalizes the sound bank. `Load()`,
